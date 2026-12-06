@@ -68,6 +68,8 @@ services:
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
       RATE_LIMIT_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,172.30.18.1}
       LOGGING_LEVEL_COM_ORIONKEY: INFO
+      # 与本地相同：仅已登录管理员在自动发货商品页跳过支付并直接发卡。普通顾客仍走支付渠道。
+      LOCAL_TEST_AUTO_DELIVERY: ${LOCAL_TEST_AUTO_DELIVERY:-false}
       JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -Xss512k"
     ports:
       - "127.0.0.1:${API_PORT:-8083}:8083"

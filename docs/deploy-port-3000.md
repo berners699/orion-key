@@ -4,9 +4,9 @@
 
 ## 结论
 
-2026-12-06 已用 Docker Compose 把当前代码部署到 `http://177.2.18.123:3000`。公网首页返回 200，经网站转发的商品接口 `code` 为 0。80 端口仍跳转到 `https://yangguo.trade/`，原有 jingfaka 容器保持运行。
+2026-12-06 已用 Docker Compose 把当前代码部署到 `http://177.2.18.123:3000`。公网首页返回 200，经网站转发的商品接口 `code` 为 0。80 端口仍跳转到 `https://yangguo.trade/`，原有 jingfaka 容器保持运行。同日稍后已用本地业务库替换最初的初始化数据，见下文「同步本地数据」。
 
-服务器上原先没有 `/opt/orion-cloud`，也没有本项目的数据库卷，因此这是一次空库新部署，没有覆盖其他项目的数据。
+服务器上原先没有 `/opt/orion-cloud`，也没有本项目的数据库卷，因此最初是一次空库新部署，没有覆盖其他项目的数据。
 
 | 地址 | 部署后结果 |
 | --- | --- |
@@ -28,7 +28,7 @@
 
 ## 以后更新
 
-现在库里已有初始化商品和配置。不要执行 `docker compose down -v`，不要用本地 `.env` 覆盖 `/opt/orion-cloud/.env`，不要重新运行 `restore-data.sh`。
+库里已是 2026-12-06 从本机同步的业务数据。不要执行 `docker compose down -v`，不要用本地 `.env` 覆盖 `/opt/orion-cloud/.env`，不要重新运行 `restore-data.sh`。
 
 1. 在本机、仓库根目录构建 linux/amd64 镜像。2 GiB 内存的服务器不适合在线上编译。
 
@@ -104,6 +104,16 @@ docker compose ps
 8. 没有修改 Nginx，没有改动 jingfaka，没有执行 `docker compose down -v`。
 
 部署后采样：可用内存约 662 MiB，交换区几乎未用。web 106 MiB / 256 MiB，api 315 MiB / 512 MiB，postgres 80 MiB / 256 MiB。
+
+## 2026-12-06 同步本地数据
+
+当天晚些时候，用本机 `orion-key-local-db` 的数据替换了服务器上的初始化空库，并重新构建、上传了 `orion-key-api:cloud` 与 `orion-key-web:cloud`。替换前的服务器库保存在 `/opt/orion-cloud/backups/pre-sync-20261206.dump`，原收款网关库保存在同目录的 `bepusdt-pre-sync.sqlite` 与对应 WAL。没有执行 `docker compose down -v`，没有覆盖 `/opt/orion-cloud/.env`。
+
+同步后公开商品 14 个，另有 4 个已删除商品未在商店展示。用户 1、订单 10、卡密 47、支付渠道 2、扶摇安装包 4。上传目录 7 个文件已写入 `uploads` 卷，站点 Logo 可访问。USDT 渠道的回调改为容器内 `http://api:8083/api/payments/webhook/usdt`，支付完成页改为 `http://177.2.18.123:3000/order/query`。收款网关的 SQLite 与本地钱包、对接令牌一起替换，网关仍只监听 `127.0.0.1:8881`。
+
+`http://yangguo.trade:3000` 是 HTTP，浏览器不提供剪贴板接口。卡密复制在安全上下文失败时改用页面选区复制。服务器 `.env` 的 `LOCAL_TEST_AUTO_DELIVERY=true` 与本地一致：已登录管理员购买自动发货商品时不展示支付方式，直接扣库存并发卡。未登录顾客仍看到支付方式。
+
+之后更新代码时仍按上文「以后更新」只替换应用镜像。不要再次用本地备份覆盖这套已经同步过的库，除非负责人明确要求重新迁移。
 
 ## 登录注册的 CORS
 

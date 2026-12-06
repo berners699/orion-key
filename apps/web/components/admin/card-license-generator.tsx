@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react"
 import { Copy, Download } from "lucide-react"
 import { toast } from "sonner"
+import { copyText } from "@/lib/clipboard"
 import { adminCardKeyApi } from "@/services/api"
 import type { CardLicenseType, GeneratedCardLicense } from "@/types"
 
@@ -46,7 +47,7 @@ function displayValidity(card: GeneratedCardLicense) {
 
 async function copyCodes(value: string) {
   try {
-    await navigator.clipboard.writeText(value)
+    await copyText(value)
     toast.success("已复制卡密")
   } catch {
     toast.error("复制失败，可手动选中或使用 TXT 导出")

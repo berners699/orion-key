@@ -5,6 +5,7 @@ import { Copy, Download, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { PlatformIcon } from "@/components/download/platform-icon"
 import { Modal } from "@/components/ui/modal"
+import { copyText } from "@/lib/clipboard"
 import { CLIENT_PLATFORMS, formatFileSize, getPackageFilePlatforms, PACKAGE_FILE_ACCEPT, PLATFORM_META, STATUS_META } from "@/lib/client-packages"
 import { clientPackageApi, getApiErrorMessage } from "@/services/api"
 import type { ClientPackageAdmin, ClientPackageStatus, ClientPlatformName } from "@/types"
@@ -164,7 +165,7 @@ export default function ManagePackagesPage() {
 
   const copyLink = async (item: ClientPackageAdmin) => {
     try {
-      await navigator.clipboard.writeText(new URL(item.download_path, window.location.origin).href)
+      await copyText(new URL(item.download_path, window.location.origin).href)
       toast.success("已复制下载链接")
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限")

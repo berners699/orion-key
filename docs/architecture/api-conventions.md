@@ -43,7 +43,7 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 
 `GET /api/site/config` 在开启时返回 `local_test_delivery_enabled: true`。页面在 `POST /api/orders` 提交 `payment_method: "local_test"`，后端用当前管理员权限校验请求，并在同一事务完成创建订单和分配卡密。成功返回 `data.order`，状态为 `DELIVERED`，支付信息省略。库存不足时整单回滚。测试订单省略付款时间、购物积分和邮件通知。
 
-恢复付款时将 `LOCAL_TEST_AUTO_DELIVERY` 设为 `false` 或清除该变量，重启后端并刷新页面。当前本地 `orion-key-local-api` 容器通过 `/app/config/local-checkout/application.properties` 启用，将其中的 `checkout.local-test-delivery` 改为 `false` 后重启容器即可恢复。此开关默认关闭，正式环境使用默认值。购物车及常规支付请求继续走原支付渠道校验。使用现有订单与卡密表，无需迁移。
+恢复付款时将 `LOCAL_TEST_AUTO_DELIVERY` 设为 `false` 或清除该变量，重启后端并刷新页面。当前本地 `orion-key-local-api` 容器通过 `/app/config/local-checkout/application.properties` 启用，将其中的 `checkout.local-test-delivery` 改为 `false` 后重启容器即可恢复。此开关默认关闭。当前云服务器为了与本地验收一致，在 `/opt/orion-cloud/.env` 中设为 `true`，并由 Compose 传入 API。购物车及常规支付请求继续走原支付渠道校验。使用现有订单与卡密表，无需迁移。
 
 ## 响应和异常
 
