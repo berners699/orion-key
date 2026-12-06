@@ -84,9 +84,10 @@ turnstile:
   secret-key: ${TURNSTILE_SECRET_KEY:}
   site-key: ${TURNSTILE_SITE_KEY:}
 
-# 仅供本地管理员验证下单和发卡。正式环境保持关闭。
+# 免支付验证下单和发卡。访客需另外开启，两个开关均默认关闭。
 checkout:
   local-test-delivery: ${LOCAL_TEST_AUTO_DELIVERY:false}
+  local-test-guest-delivery: ${LOCAL_TEST_GUEST_AUTO_DELIVERY:false}
 
 # Logging
 logging:

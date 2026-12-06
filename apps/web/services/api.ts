@@ -358,8 +358,14 @@ export const cartApi = {
 // ============================================================
 
 export const orderApi = {
-  create: (data: CreateOrderRequest) =>
-    request<CreateDirectOrderResult>("/orders", { method: "POST", body: JSON.stringify(data) }),
+  create: (data: CreateOrderRequest) => {
+    if (data.payment_method === "local_test" && !getToken() && !getSessionToken()) {
+      // 先保存访客会话再提交，重试仍使用同一会话。getRandomValues 也支持 HTTP。
+      const bytes = crypto.getRandomValues(new Uint8Array(24))
+      setSessionToken(Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join(""))
+    }
+    return request<CreateDirectOrderResult>("/orders", { method: "POST", body: JSON.stringify(data) })
+  },
   createFromCart: (data: CreateCartOrderRequest) =>
     request<CreateOrderResult>("/orders/from-cart", { method: "POST", body: JSON.stringify(data) }),
   getStatus: (orderId: string) =>

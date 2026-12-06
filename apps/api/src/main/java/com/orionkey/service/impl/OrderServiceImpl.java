@@ -45,13 +45,16 @@ public class OrderServiceImpl implements OrderService {
     @Value("${checkout.local-test-delivery:false}")
     private boolean localTestDeliveryEnabled;
 
+    @Value("${checkout.local-test-guest-delivery:false}")
+    private boolean localTestGuestDeliveryEnabled;
+
     @Override
     @Transactional
     public Map<String, Object> createDirectOrder(Map<String, Object> req, UUID userId, String clientIp, String sessionToken) {
         String paymentMethod = (String) req.get("payment_method");
         boolean localTestDelivery = LOCAL_TEST_PAYMENT_METHOD.equals(paymentMethod);
         if (localTestDelivery) {
-            requireLocalTestAdmin(userId);
+            requireLocalTestDeliveryAccess(userId, sessionToken);
         }
 
         String device = (String) req.get("device");
@@ -69,6 +72,9 @@ public class OrderServiceImpl implements OrderService {
                         throw new BusinessException(ErrorCode.BAD_REQUEST, "订单已使用其他结账模式创建，请重新发起购买");
                     }
                     return buildOrderResult(existingOrder, device);
+                }
+                if (localTestDelivery) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "此下单请求已被使用，请重新发起购买", HttpStatus.CONFLICT);
                 }
                 // 不同用户/会话的相同幂等键 — 清除以避免唯一约束冲突，视为无幂等键的新订单
                 idempotencyKey = null;
@@ -164,12 +170,18 @@ public class OrderServiceImpl implements OrderService {
         return buildOrderResult(order, device);
     }
 
-    private void requireLocalTestAdmin(UUID userId) {
-        if (!localTestDeliveryEnabled || userId == null || userRepository.findById(userId)
+    private void requireLocalTestDeliveryAccess(UUID userId, String sessionToken) {
+        boolean allowed = localTestDeliveryEnabled && (userId == null ? localTestGuestDeliveryEnabled
+                : userRepository.findById(userId)
                 .filter(user -> user.getIsDeleted() == 0 && user.getRole() == UserRole.ADMIN)
                 .filter(user -> user.getLockUntil() == null || !user.getLockUntil().isAfter(LocalDateTime.now()))
-                .isEmpty()) {
+                .isPresent());
+        if (!allowed) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "本地免支付发卡未启用或当前账户无权限", HttpStatus.FORBIDDEN);
+        }
+        // 访客首次下单也需携带会话令牌，重试时用它确认订单归属。
+        if (userId == null && (sessionToken == null || sessionToken.isBlank() || sessionToken.length() > 255)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "访客会话无效，请刷新页面后重试");
         }
     }
 

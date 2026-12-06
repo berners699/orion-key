@@ -111,9 +111,15 @@ docker compose ps
 
 同步后公开商品 14 个，另有 4 个已删除商品未在商店展示。用户 1、订单 10、卡密 47、支付渠道 2、扶摇安装包 4。上传目录 7 个文件已写入 `uploads` 卷，站点 Logo 可访问。USDT 渠道的回调改为容器内 `http://api:8083/api/payments/webhook/usdt`，支付完成页改为 `http://177.2.18.123:3000/order/query`。收款网关的 SQLite 与本地钱包、对接令牌一起替换，网关仍只监听 `127.0.0.1:8881`。
 
-`http://yangguo.trade:3000` 是 HTTP，浏览器不提供剪贴板接口。卡密复制在安全上下文失败时改用页面选区复制。服务器 `.env` 的 `LOCAL_TEST_AUTO_DELIVERY=true` 与本地一致：已登录管理员购买自动发货商品时不展示支付方式，直接扣库存并发卡。未登录顾客仍看到支付方式。
+`http://yangguo.trade:3000` 是 HTTP，浏览器不提供剪贴板接口。卡密复制在安全上下文失败时改用页面选区复制。同步当时，服务器 `.env` 的 `LOCAL_TEST_AUTO_DELIVERY=true` 让已登录管理员可以购买自动发货商品并直接领取库存卡密。
 
 之后更新代码时仍按上文「以后更新」只替换应用镜像。不要再次用本地备份覆盖这套已经同步过的库，除非负责人明确要求重新迁移。
+
+## 2026-12-06 访客免支付发卡发布
+
+发布 `20261206T050637Z-guest-delivery` 更新了 API 和 Web，并在云站开启 `LOCAL_TEST_GUEST_AUTO_DELIVERY=true`。访客可以从自动发货商品页以 0 元下单并领取库存卡密。现有数据库和 BEpusdt 容器继续运行。镜像和配置回滚依据保存在服务器的 `backups/20261206T050637Z-guest-delivery` 及带同名发布标识的 `rollback-` 镜像标签。
+
+要恢复访客付款，将 `/opt/orion-cloud/.env` 的 `LOCAL_TEST_GUEST_AUTO_DELIVERY` 设为 `false`，然后在该目录执行 `docker compose up -d --no-deps --force-recreate api`。管理员仍由 `LOCAL_TEST_AUTO_DELIVERY` 控制。
 
 ## 登录注册的 CORS
 

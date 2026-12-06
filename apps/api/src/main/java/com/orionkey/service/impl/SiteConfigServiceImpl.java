@@ -24,6 +24,9 @@ public class SiteConfigServiceImpl implements SiteConfigService {
     @org.springframework.beans.factory.annotation.Value("${checkout.local-test-delivery:false}")
     private boolean localTestDeliveryEnabled;
 
+    @org.springframework.beans.factory.annotation.Value("${checkout.local-test-guest-delivery:false}")
+    private boolean localTestGuestDeliveryEnabled;
+
     private static final Set<String> NUMERIC_KEYS = Set.of("points_rate");
 
     private static final List<String> PUBLIC_KEYS = List.of(
@@ -93,6 +96,9 @@ public class SiteConfigServiceImpl implements SiteConfigService {
         }
         if (localTestDeliveryEnabled) {
             result.put("local_test_delivery_enabled", true);
+            if (localTestGuestDeliveryEnabled) {
+                result.put("local_test_guest_delivery_enabled", true);
+            }
         }
         return result;
     }

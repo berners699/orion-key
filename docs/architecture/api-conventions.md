@@ -37,13 +37,13 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 
 例如，[`GET /api/products`](../../apps/api/src/main/java/com/orionkey/controller/ProductController.java) 接收可选的 `category_id` 和 `keyword`，默认 `page=1`、`page_size=20`。`POST /api/auth/login` 校验登录 DTO，返回包含 `token` 和 `user` 的 `data`。浏览器和服务端客户端各自实现公开商品查询，修改请求参数时应核对两处。
 
-## 本地免支付发卡
+## 免支付发卡测试
 
-在本地启动后端时设置 `LOCAL_TEST_AUTO_DELIVERY=true`，刷新页面并以管理员登录。自动发货商品会显示测试说明及 0 元合计。点击「立即购买」会从对应商品和规格分配卡密，并跳转订单查询页。测试使用当前本地库存，订单实付为 0 元，发卡后可继续查询。
+设置 `LOCAL_TEST_AUTO_DELIVERY=true` 开启管理员免支付测试。额外设置 `LOCAL_TEST_GUEST_AUTO_DELIVERY=true` 后，未登录访客也可以免支付测试。自动发货商品显示测试说明及 0 元合计。点击「立即购买」从当前环境的对应商品库存分配卡密，再跳转订单查询页。两个开关均默认关闭。
 
-`GET /api/site/config` 在开启时返回 `local_test_delivery_enabled: true`。页面在 `POST /api/orders` 提交 `payment_method: "local_test"`，后端用当前管理员权限校验请求，并在同一事务完成创建订单和分配卡密。成功返回 `data.order`，状态为 `DELIVERED`，支付信息省略。库存不足时整单回滚。测试订单省略付款时间、购物积分和邮件通知。
+`GET /api/site/config` 分别公布已开启的 `local_test_delivery_enabled` 和 `local_test_guest_delivery_enabled`。页面通过 `POST /api/orders` 提交 `payment_method: "local_test"`。管理员请求按账户校验。访客请求携带 `X-Session-Token`，同会话的相同幂等键返回原订单。后端在同一事务创建订单和分配卡密。成功返回状态为 `DELIVERED` 的 `data.order`，支付信息省略。库存不足时整单回滚。测试订单省略付款时间、购物积分和邮件通知。
 
-恢复付款时将 `LOCAL_TEST_AUTO_DELIVERY` 设为 `false` 或清除该变量，重启后端并刷新页面。当前本地 `orion-key-local-api` 容器通过 `/app/config/local-checkout/application.properties` 启用，将其中的 `checkout.local-test-delivery` 改为 `false` 后重启容器即可恢复。此开关默认关闭。当前云服务器为了与本地验收一致，在 `/opt/orion-cloud/.env` 中设为 `true`，并由 Compose 传入 API。购物车及常规支付请求继续走原支付渠道校验。使用现有订单与卡密表，无需迁移。
+只恢复访客付款时关闭 `LOCAL_TEST_GUEST_AUTO_DELIVERY`。同时恢复管理员和访客付款时关闭 `LOCAL_TEST_AUTO_DELIVERY`。本地 `orion-key-local-api` 容器的对应配置项为 `/app/config/local-checkout/application.properties` 中的 `checkout.local-test-guest-delivery` 和 `checkout.local-test-delivery`，修改后重启容器。云站从 `/opt/orion-cloud/.env` 读取环境变量，修改后通过 Compose 重建 API 服务并刷新页面。已登录的普通用户、购物车和常规支付请求继续使用原支付渠道校验。使用现有订单与卡密表，无需迁移。
 
 ## 响应和异常
 

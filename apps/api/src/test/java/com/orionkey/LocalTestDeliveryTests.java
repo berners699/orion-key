@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "checkout.local-test-delivery=true")
+@SpringBootTest(properties = {"checkout.local-test-delivery=true", "checkout.local-test-guest-delivery=true"})
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "ORION_LICENSE_PG_TEST", matches = "true")
 class LocalTestDeliveryTests {
@@ -95,6 +95,47 @@ class LocalTestDeliveryTests {
                         .content(json.writeValueAsBytes(Map.of("order_ids", List.of(orderId)))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].groups[0].card_keys[0]").value(card.getContent()));
+    }
+
+    @Test
+    void guestCanReceiveAndLookUpOneCardAndRetryInTheSameSession() throws Exception {
+        String guestSession = UUID.randomUUID().toString();
+        byte[] body = orderBody("local_test", 1);
+        var response = mvc.perform(post("/api/orders").contextPath("/api").contentType("application/json")
+                        .header("X-Session-Token", guestSession).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.order.status").value("DELIVERED"))
+                .andExpect(jsonPath("$.data.order.actual_amount").value(0))
+                .andExpect(jsonPath("$.data.payment").doesNotExist())
+                .andReturn().getResponse();
+        String orderId = json.readTree(response.getContentAsString()).at("/data/order/id").asText();
+
+        mvc.perform(post("/api/orders").contextPath("/api").contentType("application/json")
+                        .header("X-Session-Token", guestSession).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.order.id").value(orderId));
+        mvc.perform(post("/api/orders").contextPath("/api").contentType("application/json")
+                        .header("X-Session-Token", UUID.randomUUID()).content(body))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/orders/query").contextPath("/api").contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("emails", List.of(email)))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(orderId));
+        mvc.perform(post("/api/orders/deliver").contextPath("/api").contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("order_ids", List.of(orderId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].groups[0].card_keys[0]").value(card.getContent()));
+        var order = orders.findById(UUID.fromString(orderId)).orElseThrow();
+        assertThat(order.getUserId()).isNull();
+        assertThat(order.getPaidAt()).isNull();
+        assertThat(cards.findByOrderId(order.getId())).extracting(CardKey::getId).containsExactly(card.getId());
+    }
+
+    @Test
+    void guestWithoutSessionCannotConsumeStock() throws Exception {
+        mvc.perform(post("/api/orders").contextPath("/api").contentType("application/json")
+                        .content(orderBody("local_test", 1)))
+                .andExpect(status().isBadRequest());
+        assertThat(cards.findById(card.getId()).orElseThrow().getStatus()).isEqualTo(CardKeyStatus.AVAILABLE);
+        assertThat(orders.findByIdempotencyKey(key)).isEmpty();
     }
 
     @Test

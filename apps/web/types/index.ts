@@ -350,6 +350,7 @@ export interface SiteConfig {
   github_url?: string
   custom_css?: string
   local_test_delivery_enabled?: boolean
+  local_test_guest_delivery_enabled?: boolean
 }
 
 export interface SiteConfigKV {

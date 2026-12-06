@@ -19,7 +19,7 @@ interface ProductActionsProps {
 
 export function ProductActions({ product, channels }: ProductActionsProps) {
   const { t } = useLocale()
-  const { isLoggedIn, user } = useAuth()
+  const { isLoggedIn, authLoaded, user } = useAuth()
   const { addItem } = useCart()
   const { config } = useSiteConfig()
   const router = useRouter()
@@ -44,7 +44,9 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
   const currentStock = selectedSpec?.stock_available ?? product.stock_available ?? 0
   const isOutOfStock = currentStock === 0
   const deliveryType = product.delivery_type === "MANUAL" ? "manual" : "auto"
-  const localTestDelivery = config?.local_test_delivery_enabled === true && user?.role === "ADMIN" && deliveryType === "auto"
+  const guestTestDelivery = authLoaded && !user && config?.local_test_guest_delivery_enabled === true
+  const localTestDelivery = config?.local_test_delivery_enabled === true
+    && deliveryType === "auto" && (user?.role === "ADMIN" || guestTestDelivery)
 
   const handleEmailChange = (value: string) => {
     setEmail(value)
