@@ -1,6 +1,6 @@
 # 云部署文件
 
-目标服务器为 Ubuntu 24.04、linux/amd64、2 核、约 2 GiB 内存，首期地址为 `http://177.2.18.123`。服务器使用 YG001 面板管理 Nginx 和 Docker。
+目标服务器为 Ubuntu 24.04、linux/amd64、2 核、约 2 GiB 内存。网站入口改为宿主机 3000 端口，地址为 `http://177.2.18.123:3000`。80 端口已被其他站点占用。本次检查与未完成的上线步骤见 [3000 端口部署记录](../docs/deploy-port-3000.md)。服务器使用 YG001 面板管理 Nginx 和 Docker。
 
 部署准备进度见 [任务记录](../docs/tasks/cloud-deployment.md)。已确认通过面板上传打包文件，首期部署网站与 TRC20 USDT，沿用本地 admin 密码。易支付商户尚未申请，Outlook 邮件在后续接通。具体集成信息保存在私密的 .deployment/integrations.json。
 

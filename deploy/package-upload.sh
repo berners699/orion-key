@@ -23,10 +23,11 @@ backup_dir="$(./deploy/export-local-data.sh)"
 mkdir -p .deployment/packages
 package_dir="$(mktemp -d "$project_root/.deployment/packages/upload-XXXXXXXX")"
 payload="$package_dir/orion-cloud"
-mkdir -p "$payload/nginx" "$payload/migration"
+mkdir -p "$payload/nginx" "$payload/migration" "$payload/migrations"
 cp deploy/compose.yaml deploy/postgres-init.sh deploy/load-images.sh \
   deploy/restore-data.sh deploy/start.sh "$payload/"
 cp deploy/nginx/*.conf "$payload/nginx/"
+cp deploy/migrations/*.sql "$payload/migrations/"
 cp deploy/UPLOAD-GUIDE.md "$payload/README.md"
 cp .deployment/cloud.env "$payload/.env"
 cp .deployment/integrations.json "$payload/integrations.json"

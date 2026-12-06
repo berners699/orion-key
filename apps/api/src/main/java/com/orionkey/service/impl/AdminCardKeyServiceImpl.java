@@ -8,6 +8,8 @@ import com.orionkey.entity.CardKey;
 import com.orionkey.entity.OrderItem;
 import com.orionkey.entity.Product;
 import com.orionkey.exception.BusinessException;
+import com.orionkey.license.CardLicenseSecret;
+import com.orionkey.license.CardLicenseStockLock;
 import com.orionkey.repository.*;
 import com.orionkey.service.AdminCardKeyService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,8 @@ import java.util.*;
 public class AdminCardKeyServiceImpl implements AdminCardKeyService {
 
     private final CardKeyRepository cardKeyRepository;
+    private final CardLicenseSecret cardLicenseSecret;
+    private final CardLicenseStockLock licenseStockLock;
     private final CardImportBatchRepository cardImportBatchRepository;
     private final ProductRepository productRepository;
     private final ProductSpecRepository productSpecRepository;
@@ -92,6 +96,9 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
         }
 
         String[] lines = content.split("\\r?\\n");
+        if (Arrays.stream(lines).map(String::trim).anyMatch(cardLicenseSecret::hasManagedFormat)) {
+            licenseStockLock.lock();
+        }
         int total = 0, success = 0, fail = 0;
         StringBuilder failDetail = new StringBuilder();
         List<CardKey> importedCardKeys = new ArrayList<>();
@@ -101,9 +108,11 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
             if (trimmed.isEmpty()) continue;
             total++;
 
-            if (cardKeyRepository.existsByContentAndProductIdAndSpecId(trimmed, productId, specId)) {
+            boolean generatedCode = cardLicenseSecret.hasManagedFormat(trimmed)
+                    && cardKeyRepository.existsByLicenseDigest(cardLicenseSecret.digest(trimmed));
+            if (generatedCode || cardKeyRepository.existsByContentAndProductIdAndSpecId(trimmed, productId, specId)) {
                 fail++;
-                failDetail.append("重复: ").append(trimmed).append("\n");
+                failDetail.append("第 ").append(total).append(" 条卡密重复").append("\n");
                 continue;
             }
 
@@ -165,7 +174,7 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
     @Override
     @Transactional
     public void invalidateCardKey(UUID id) {
-        CardKey key = cardKeyRepository.findById(id)
+        CardKey key = cardKeyRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "卡密不存在"));
         if (key.getStatus() == CardKeyStatus.SOLD) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "已售出的卡密不可作废");
@@ -193,7 +202,7 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
         return keys.stream().map(k -> {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("card_key_id", k.getId());
-            map.put("content", k.getContent());
+            map.put("content", cardLicenseSecret.reveal(k));
             OrderItem item = k.getOrderItemId() != null ? itemMap.get(k.getOrderItemId()) : null;
             map.put("product_title", item != null ? item.getProductTitle() : null);
             map.put("spec_name", item != null ? item.getSpecName() : null);
@@ -209,7 +218,7 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
         var list = keyPage.getContent().stream().map(k -> {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("id", k.getId());
-            map.put("content", k.getContent());
+            map.put("content", cardLicenseSecret.reveal(k));
             map.put("status", k.getStatus().name());
             map.put("order_id", k.getOrderId());
             map.put("created_at", k.getCreatedAt());

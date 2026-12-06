@@ -1,5 +1,6 @@
 package com.orionkey.entity;
 
+import com.orionkey.license.CardLicenseType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -36,6 +37,10 @@ public class Product extends BaseEntity {
 
     @Column(nullable = false)
     private UUID categoryId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 4)
+    private CardLicenseType cardLicenseType;
 
     @Column(length = 10)
     private String deliveryType = "AUTO";

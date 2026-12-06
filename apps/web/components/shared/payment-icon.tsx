@@ -39,6 +39,7 @@ export function getPaymentBrandColor(method: string): string | undefined {
 const PAYMENT_LABELS: Record<string, string> = {
   alipay: "支付宝",
   wechat: "微信支付",
+  local_test: "本地免支付测试",
   usdt_trc20: "USDT (TRC-20)",
   usdt_erc20: "USDT (ERC-20)",
   usdt_bep20: "USDT (BEP-20)",
@@ -52,6 +53,7 @@ export function getPaymentLabel(method: string, t?: (key: any) => string): strin
   if (t) {
     if (m === "alipay") return t("payment.alipay")
     if (m === "wechat") return t("payment.wechat")
+    if (m === "local_test") return t("payment.localTest")
   }
   return PAYMENT_LABELS[m] || method
 }

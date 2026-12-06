@@ -15,6 +15,7 @@ import type {
   CreateOrderRequest,
   CreateCartOrderRequest,
   CreateOrderResult,
+  CreateDirectOrderResult,
   DeliverResult,
   SiteConfig,
   SiteConfigKV,
@@ -23,6 +24,8 @@ import type {
   CardKeyStockSummary,
   CardKeyListItem,
   CardImportBatch,
+  CardLicenseType,
+  GeneratedCardLicense,
   OrderCardKey,
   AdminUserItem,
   AdminOrderItem,
@@ -34,6 +37,8 @@ import type {
   AuthResult,
   CurrencyItem,
   TxidVerifyResult,
+  ClientPackageAdminPage,
+  ClientPackageLatest,
 } from "@/types"
 
 // ============================================================
@@ -354,7 +359,7 @@ export const cartApi = {
 
 export const orderApi = {
   create: (data: CreateOrderRequest) =>
-    request<CreateOrderResult>("/orders", { method: "POST", body: JSON.stringify(data) }),
+    request<CreateDirectOrderResult>("/orders", { method: "POST", body: JSON.stringify(data) }),
   createFromCart: (data: CreateCartOrderRequest) =>
     request<CreateOrderResult>("/orders/from-cart", { method: "POST", body: JSON.stringify(data) }),
   getStatus: (orderId: string) =>
@@ -433,13 +438,13 @@ export const adminProductApi = {
   create: (data: {
     title: string; description?: string; detail_md?: string; cover_url?: string;
     base_price: number; category_id: string; low_stock_threshold?: number;
-    wholesale_enabled?: boolean; is_enabled?: boolean; sort_order?: number
+    wholesale_enabled?: boolean; is_enabled?: boolean; sort_order?: number; card_license_type?: CardLicenseType | null
   }) =>
     request<ProductDetail>("/admin/products", { method: "POST", body: JSON.stringify(data) }),
   update: (id: string, data: Partial<{
     title: string; description: string; detail_md: string; cover_url: string;
     base_price: number; category_id: string; low_stock_threshold: number;
-    wholesale_enabled: boolean; is_enabled: boolean; sort_order: number
+    wholesale_enabled: boolean; is_enabled: boolean; sort_order: number; card_license_type: CardLicenseType | null
   }>) =>
     request<null>(`/admin/products/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   delete: (id: string) =>
@@ -486,6 +491,13 @@ export const adminCategoryApi = {
 // ============================================================
 
 export const adminCardKeyApi = {
+  generate: (data: {
+    product_id: string; spec_id: string | null; card_type: CardLicenseType;
+    trial_minutes?: number; max_activations?: number; unlimited_activations: boolean; quantity: number
+  }) =>
+    request<GeneratedCardLicense[]>("/admin/card-keys/generate", {
+      method: "POST", body: JSON.stringify(data),
+    }),
   getList: (params: { product_id: string; spec_id?: string | null; page?: number; page_size?: number }) => {
     const qs = buildQuery(params)
     return request<PaginatedData<CardKeyListItem>>(`/admin/card-keys/list?${qs}`)
@@ -618,6 +630,32 @@ export { ApiError }
 // ============================================================
 // Error code → i18n key mapping
 // ============================================================
+
+export const clientPackageApi = {
+  latest: () => request<ClientPackageLatest>("/client-packages/latest"),
+  adminList: (query: { platform?: string; q?: string; page?: number; pageSize?: number }, signal?: AbortSignal) => {
+    const params = new URLSearchParams()
+    if (query.platform) params.set("platform", query.platform)
+    if (query.q) params.set("q", query.q)
+    params.set("page", String(query.page ?? 1))
+    params.set("page_size", String(query.pageSize ?? 10))
+    return request<ClientPackageAdminPage>(`/admin/client-packages?${params.toString()}`, { signal })
+  },
+  save: (id: number | null, form: FormData) =>
+    uploadRequest<ClientPackageAdminPage["list"][number]>(id ? `/admin/client-packages/${id}` : "/admin/add-packegs", form),
+  adminFile: async (id: number) => {
+    const token = getToken()
+    const response = await fetch(`${API_BASE}/admin/client-packages/${id}/file`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      const body = await response.json().catch(() => null)
+      throw new ApiError(body?.code ?? response.status, body?.message ?? "安装包下载失败")
+    }
+    return response.blob()
+  },
+}
 
 // 只映射用户可见的前台错误码，后台管理页面不映射（后台统一中文界面）
 const ERROR_CODE_I18N: Record<number, string> = {

@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
 import java.util.*;
 
 @Service
@@ -41,6 +42,7 @@ public class AdminPaymentChannelServiceImpl implements AdminPaymentChannelServic
         }
         if (req.containsKey("is_enabled")) channel.setEnabled((boolean) req.get("is_enabled"));
         if (req.containsKey("sort_order")) channel.setSortOrder(((Number) req.get("sort_order")).intValue());
+        validateEnabledBepusdt(channel);
         paymentChannelRepository.save(channel);
     }
 
@@ -56,7 +58,43 @@ public class AdminPaymentChannelServiceImpl implements AdminPaymentChannelServic
         }
         if (req.containsKey("is_enabled")) channel.setEnabled((boolean) req.get("is_enabled"));
         if (req.containsKey("sort_order")) channel.setSortOrder(((Number) req.get("sort_order")).intValue());
+        validateEnabledBepusdt(channel);
         paymentChannelRepository.save(channel);
+    }
+
+    private void validateEnabledBepusdt(PaymentChannel channel) {
+        if (!channel.isEnabled() || !"usdt".equals(channel.getProviderType())) {
+            return;
+        }
+        var config = deserializeConfigData(channel.getConfigData());
+        var apiUrl = requireBepusdtField(config, "api_url");
+        var token = requireBepusdtField(config, "api_token");
+        var notifyUrl = requireBepusdtField(config, "notify_url");
+        if (token.contains("****")) {
+            throw new BusinessException(ErrorCode.PAYMENT_CONFIG_INCOMPLETE, "请填写有效的 BEpusdt API Token");
+        }
+        validateBepusdtUrl("api_url", apiUrl);
+        validateBepusdtUrl("notify_url", notifyUrl);
+    }
+
+    private static String requireBepusdtField(Map<String, Object> config, String key) {
+        if (config != null && config.get(key) instanceof String value && !value.isBlank()) {
+            return value.trim();
+        }
+        throw new BusinessException(ErrorCode.PAYMENT_CONFIG_INCOMPLETE, "BEpusdt 缺少必填配置项 " + key);
+    }
+
+    private static void validateBepusdtUrl(String key, String value) {
+        try {
+            URI uri = URI.create(value);
+            if (uri.getHost() != null && uri.getUserInfo() == null && uri.getFragment() == null
+                    && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
+                return;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Do not return the supplied value, which may contain credentials.
+        }
+        throw new BusinessException(ErrorCode.PAYMENT_CONFIG_INCOMPLETE, "BEpusdt " + key + " 必须是有效的 HTTP 或 HTTPS 地址");
     }
 
     @Override

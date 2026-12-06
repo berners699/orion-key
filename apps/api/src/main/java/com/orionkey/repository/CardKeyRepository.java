@@ -2,14 +2,18 @@ package com.orionkey.repository;
 
 import com.orionkey.constant.CardKeyStatus;
 import com.orionkey.entity.CardKey;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CardKeyRepository extends JpaRepository<CardKey, UUID> {
@@ -29,6 +33,22 @@ public interface CardKeyRepository extends JpaRepository<CardKey, UUID> {
     long countByProductIdAndSpecIdIsNullAndStatus(UUID productId, CardKeyStatus status);
 
     List<CardKey> findByOrderId(UUID orderId);
+
+    boolean existsByContent(String content);
+
+    boolean existsByLicenseDigest(String digest);
+
+    Optional<CardKey> findByLicenseDigest(String digest);
+
+    boolean existsByProductIdAndLicenseDigestIsNotNullAndStatusIn(UUID productId, Collection<CardKeyStatus> statuses);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select card from CardKey card where card.licenseDigest = :digest")
+    Optional<CardKey> findLicenseForActivation(@Param("digest") String digest);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select card from CardKey card where card.id = :id")
+    Optional<CardKey> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByContentAndProductId(String content, UUID productId);
 

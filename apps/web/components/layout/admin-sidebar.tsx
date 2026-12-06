@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
+  AppWindow,
   Package,
   FolderTree,
   KeyRound,
@@ -29,6 +30,7 @@ import type { TranslationKey } from "@/lib/i18n"
 
 const navItems: { labelKey: TranslationKey; href: string; icon: typeof LayoutDashboard }[] = [
   { labelKey: "admin.dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { labelKey: "admin.packages", href: "/admin/manage", icon: AppWindow },
   { labelKey: "admin.categories", href: "/admin/categories", icon: FolderTree },
   { labelKey: "admin.products", href: "/admin/products", icon: Package },
   { labelKey: "admin.cardKeys", href: "/admin/card-keys", icon: KeyRound },

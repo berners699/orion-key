@@ -66,6 +66,7 @@ export function StoreHeader({ siteName }: StoreHeaderProps) {
 
   const navLinks = [
     { href: "/", label: t("nav.home") },
+    { href: "/download", label: t("nav.software") },
     { href: "/cart", label: t("nav.cart") },
     { href: "/order/query", label: t("nav.orders") },
   ]

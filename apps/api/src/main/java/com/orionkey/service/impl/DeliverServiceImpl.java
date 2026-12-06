@@ -5,6 +5,7 @@ import com.orionkey.constant.ErrorCode;
 import com.orionkey.constant.OrderStatus;
 import com.orionkey.entity.*;
 import com.orionkey.exception.BusinessException;
+import com.orionkey.license.CardLicenseSecret;
 import com.orionkey.repository.*;
 import com.orionkey.service.DeliverService;
 import com.orionkey.service.EmailService;
@@ -19,6 +20,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.orionkey.service.OrderService.LOCAL_TEST_PAYMENT_METHOD;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -27,6 +30,7 @@ public class DeliverServiceImpl implements DeliverService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final CardKeyRepository cardKeyRepository;
+    private final CardLicenseSecret cardLicenseSecret;
     private final UserRepository userRepository;
     private final PointsLogRepository pointsLogRepository;
     private final SiteConfigRepository siteConfigRepository;
@@ -138,46 +142,37 @@ public class DeliverServiceImpl implements DeliverService {
                         return result;
                     }
                 }
-                try {
-                    List<CardKey> allAllocated = new ArrayList<>();
-                    for (OrderItem item : items) {
-                        List<CardKey> keys = cardKeyRepository.findAndLockAvailable(
-                                item.getProductId(), item.getSpecId(), item.getQuantity());
-                        if (keys.size() < item.getQuantity()) {
-                            throw new BusinessException(ErrorCode.ORDER_OUT_OF_STOCK, "缺货补货中，请联系客服");
-                        }
-                        for (CardKey key : keys) {
-                            key.setStatus(CardKeyStatus.SOLD);
-                            key.setOrderId(orderId);
-                            key.setOrderItemId(item.getId());
-                            key.setSoldAt(LocalDateTime.now());
-                            cardKeyRepository.save(key);
-                        }
-                        allAllocated.addAll(keys);
+                var allocations = reserveCards(items);
+                if (allocations.isEmpty() && !items.isEmpty()) {
+                    result.put("status", "PAID");
+                    result.put("groups", List.of());
+                    log.warn("Deliver failed for order {}: 缺货补货中，请联系客服", orderId);
+                    return result;
+                }
+
+                LocalDateTime soldAt = LocalDateTime.now();
+                allocations.forEach((item, keys) -> {
+                    for (CardKey key : keys) {
+                        key.setStatus(CardKeyStatus.SOLD);
+                        key.setOrderId(orderId);
+                        key.setOrderItemId(item.getId());
+                        key.setSoldAt(soldAt);
                     }
-
-                    order.setStatus(OrderStatus.DELIVERED);
-                    order.setDeliveredAt(LocalDateTime.now());
-                    orderRepository.save(order);
-
-                    // Award points
+                });
+                order.setStatus(OrderStatus.DELIVERED);
+                order.setDeliveredAt(soldAt);
+                if (!LOCAL_TEST_PAYMENT_METHOD.equals(order.getPaymentMethod())) {
                     awardPoints(order);
-
-                    // Send delivery email after transaction commits (async, non-blocking)
                     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
                             emailService.sendDeliveryEmail(orderId);
                         }
                     });
-
-                    result.put("status", "DELIVERED");
-                    result.put("groups", buildCardKeyGroups(orderId));
-                } catch (BusinessException e) {
-                    result.put("status", "PAID");
-                    result.put("groups", List.of());
-                    log.warn("Deliver failed for order {}: {}", orderId, e.getMessage());
                 }
+
+                result.put("status", "DELIVERED");
+                result.put("groups", buildCardKeyGroups(orderId));
             }
             case PENDING -> {
                 result.put("status", "PENDING");
@@ -189,6 +184,30 @@ public class DeliverServiceImpl implements DeliverService {
             }
         }
         return result;
+    }
+
+    private record StockPool(UUID productId, UUID specId) {}
+
+    private Map<OrderItem, List<CardKey>> reserveCards(List<OrderItem> items) {
+        var byPool = items.stream().collect(Collectors.groupingBy(
+                item -> new StockPool(item.getProductId(), item.getSpecId()),
+                LinkedHashMap::new, Collectors.toList()));
+        Map<OrderItem, List<CardKey>> allocations = new LinkedHashMap<>();
+        for (var entry : byPool.entrySet()) {
+            StockPool pool = entry.getKey();
+            int quantity = entry.getValue().stream().mapToInt(OrderItem::getQuantity).sum();
+            var cards = cardKeyRepository.findAndLockAvailable(pool.productId(), pool.specId(), quantity);
+            if (cards.size() < quantity) {
+                return Map.of();
+            }
+            int offset = 0;
+            for (OrderItem item : entry.getValue()) {
+                int end = offset + item.getQuantity();
+                allocations.put(item, cards.subList(offset, end));
+                offset = end;
+            }
+        }
+        return allocations;
     }
 
     @Override
@@ -218,7 +237,7 @@ public class DeliverServiceImpl implements DeliverService {
                 if (item.getSpecName() != null) sb.append(" [").append(item.getSpecName()).append("]");
                 sb.append("\n");
                 for (CardKey key : entry.getValue()) {
-                    sb.append(key.getContent()).append("\n");
+                    sb.append(cardLicenseSecret.reveal(key)).append("\n");
                 }
                 sb.append("\n");
             }
@@ -242,7 +261,7 @@ public class DeliverServiceImpl implements DeliverService {
                 Map<String, Object> g = new LinkedHashMap<>();
                 g.put("product_title", item.getProductTitle());
                 g.put("spec_name", item.getSpecName());
-                g.put("card_keys", entry.getValue().stream().map(CardKey::getContent).toList());
+                g.put("card_keys", entry.getValue().stream().map(cardLicenseSecret::reveal).toList());
                 groups.add(g);
             }
         }

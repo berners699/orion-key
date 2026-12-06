@@ -1,0 +1,5 @@
+/app/src/test/java/com/orionkey/AdminPaymentChannelConfigurationTests.java
+/app/src/test/java/com/orionkey/CardLicenseIntegrationTests.java
+/app/src/test/java/com/orionkey/ClientPackageTests.java
+/app/src/test/java/com/orionkey/LocalTestDeliveryTests.java
+/app/src/test/java/com/orionkey/OrionKeyApplicationTests.java

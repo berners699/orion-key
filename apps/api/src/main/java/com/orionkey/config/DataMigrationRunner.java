@@ -1,5 +1,7 @@
 package com.orionkey.config;
 
+import com.orionkey.license.CardLicenseType;
+import com.orionkey.repository.ProductCategoryRepository;
 import com.orionkey.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,9 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 应用启动后执行的一次性数据迁移。
- * 将已有规格但 spec_enabled=false 的商品自动设为 true，确保向后兼容。
- * 幂等安全：后续启动无匹配行时 0 行更新，无副作用。
+ * 应用启动后的幂等数据初始化和迁移。
  */
 @Slf4j
 @Component
@@ -19,10 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class DataMigrationRunner implements ApplicationRunner {
 
     private final ProductRepository productRepository;
+    private final ProductCategoryRepository categoryRepository;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        categoryRepository.restoreBuiltInCategory(CardLicenseType.CATEGORY_ID, CardLicenseType.CATEGORY_NAME);
+        categoryRepository.seedBuiltInCategory(CardLicenseType.CATEGORY_ID, CardLicenseType.CATEGORY_NAME);
         int updated = productRepository.migrateSpecEnabled();
         if (updated > 0) {
             log.info("Migration: set spec_enabled=true for {} products with existing specs", updated);

@@ -5,6 +5,8 @@ import java.util.UUID;
 
 public interface OrderService {
 
+    String LOCAL_TEST_PAYMENT_METHOD = "local_test";
+
     Map<String, Object> createDirectOrder(Map<String, Object> request, UUID userId, String clientIp, String sessionToken);
 
     Map<String, Object> createCartOrder(Map<String, Object> request, UUID userId, String clientIp, String sessionToken);

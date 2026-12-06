@@ -4,7 +4,7 @@ import { useState, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Zap, Minus, Plus, ShoppingCart, Package, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
-import { useLocale, useAuth, useCart } from "@/lib/context"
+import { useLocale, useAuth, useCart, useSiteConfig } from "@/lib/context"
 import { orderApi, withMockFallback, getApiErrorMessage, setTurnstileHeaders } from "@/services/api"
 import { mockCreateOrder } from "@/lib/mock-data"
 import { Turnstile, useTurnstile } from "@/components/shared/turnstile"
@@ -19,8 +19,9 @@ interface ProductActionsProps {
 
 export function ProductActions({ product, channels }: ProductActionsProps) {
   const { t } = useLocale()
-  const { isLoggedIn } = useAuth()
+  const { isLoggedIn, user } = useAuth()
   const { addItem } = useCart()
+  const { config } = useSiteConfig()
   const router = useRouter()
   const emailInputRef = useRef<HTMLInputElement>(null)
 
@@ -43,6 +44,7 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
   const currentStock = selectedSpec?.stock_available ?? product.stock_available ?? 0
   const isOutOfStock = currentStock === 0
   const deliveryType = product.delivery_type === "MANUAL" ? "manual" : "auto"
+  const localTestDelivery = config?.local_test_delivery_enabled === true && user?.role === "ADMIN" && deliveryType === "auto"
 
   const handleEmailChange = (value: string) => {
     setEmail(value)
@@ -54,6 +56,7 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
   }
 
   const handleBuyNow = async () => {
+    // 查询邮箱用于买家找回订单和查看已交付的卡密。
     if (!email.trim()) {
       toast.error(t("product.emailRequired"))
       emailInputRef.current?.focus()
@@ -65,7 +68,7 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
       emailInputRef.current?.focus()
       return
     }
-    if (!selectedPayment) {
+    if (!localTestDelivery && !selectedPayment) {
       toast.error(t("product.paymentMethod"))
       return
     }
@@ -77,20 +80,27 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
 
     setSubmitting(true)
     try {
+      // 下单时附带人机验证令牌，后端根据风控配置决定是否校验。
       setTurnstileHeaders(turnstileToken)
       const device = detectPaymentDevice()
-      const result = await withMockFallback(
-        () => orderApi.create({
-          product_id: product.id,
-          spec_id: selectedSpec?.id ?? null,
-          quantity,
-          email,
-          payment_method: selectedPayment,
-          idempotency_key: generateIdempotencyKey(),
-          device,
-        }),
-        () => mockCreateOrder(email, selectedPayment)
-      )
+      const createOrder = () => orderApi.create({
+        product_id: product.id,
+        spec_id: selectedSpec?.id ?? null,
+        quantity,
+        email,
+        payment_method: localTestDelivery ? "local_test" : selectedPayment,
+        idempotency_key: generateIdempotencyKey(),
+        device,
+      })
+      // 本地免支付由后端分配真实库存。关闭服务端开关后，恢复收银台路径。
+      const result = localTestDelivery
+        ? await createOrder()
+        : await withMockFallback(createOrder, () => mockCreateOrder(email, selectedPayment))
+      if (!result.payment) {
+        toast.success(t("product.localTestDelivered"))
+        router.push(`/order/query?orderId=${encodeURIComponent(result.order.id)}`)
+        return
+      }
       toast.success(t("checkout.processingOrder"))
       const payUrlH5 = result.payment.pay_url || ""
       const qr = result.payment.qrcode_url || result.payment.payment_url || ""
@@ -298,17 +308,22 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
           </div>
         </div>
 
-        {/* Payment method */}
-        <div>
-          <label className="mb-2 block text-sm font-medium text-foreground">
-            {t("product.paymentMethod")}
-          </label>
-          <PaymentSelector
-            channels={enabledChannels}
-            selected={selectedPayment}
-            onSelect={setSelectedPayment}
-          />
-        </div>
+        {localTestDelivery ? (
+          <p className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground">
+            {t("product.localTestDeliveryHint")}
+          </p>
+        ) : (
+          <div>
+            <label className="mb-2 block text-sm font-medium text-foreground">
+              {t("product.paymentMethod")}
+            </label>
+            <PaymentSelector
+              channels={enabledChannels}
+              selected={selectedPayment}
+              onSelect={setSelectedPayment}
+            />
+          </div>
+        )}
 
         {/* Total */}
         <div className="flex items-baseline justify-between border-t border-border pt-4">
@@ -316,7 +331,7 @@ export function ProductActions({ product, channels }: ProductActionsProps) {
           <div className="flex items-baseline gap-0.5">
             <span className="text-lg font-bold text-primary">{getCurrencySymbol(product.currency)}</span>
             <span className="text-2xl font-bold text-primary">
-              {totalPrice.toFixed(2)}
+              {(localTestDelivery ? 0 : totalPrice).toFixed(2)}
             </span>
           </div>
         </div>

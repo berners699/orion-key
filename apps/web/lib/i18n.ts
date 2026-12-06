@@ -11,6 +11,7 @@ const zh = {
   "nav.myOrders": "购买记录",
   "nav.logout": "退出登录",
   "nav.admin": "管理后台",
+  "nav.software": "软件下载",
 
   // Home
   "home.title": "全部商品",
@@ -65,6 +66,8 @@ const zh = {
   "product.emailInvalid": "请输入正确的邮箱格式",
   "product.paymentMethod": "支付方式",
   "product.paymentHint": "付款后自动发货",
+  "product.localTestDeliveryHint": "本地免支付测试。点击「立即购买」会扣减库存，并跳转到订单查询页显示卡密。",
+  "product.localTestDelivered": "测试订单已发货",
   "product.deliveryAuto": "自动发货",
   "product.deliveryManual": "手动发货",
   "product.viewTiered": "查看阶梯价",
@@ -183,6 +186,7 @@ const zh = {
   "payment.paidButNotDelivered": "已付款但未发货？去订单查询",
   "payment.contactSupport": "联系客服",
   "payment.alipay": "支付宝",
+  "payment.localTest": "本地免支付测试",
   "payment.wechat": "微信支付",
   "payment.statusRefreshed": "状态已刷新",
   // USDT 支付
@@ -299,6 +303,7 @@ const zh = {
 
   // Admin
   "admin.dashboard": "仪表盘",
+  "admin.packages": "脚本管理",
   "admin.products": "商品管理",
   "admin.categories": "分类管理",
   "admin.cardKeys": "卡密管理",
@@ -637,6 +642,7 @@ const en: Record<keyof typeof zh, string> = {
   "nav.myOrders": "My Orders",
   "nav.logout": "Logout",
   "nav.admin": "Admin",
+  "nav.software": "Downloads",
 
   // Home
   "home.title": "All Products",
@@ -691,6 +697,8 @@ const en: Record<keyof typeof zh, string> = {
   "product.emailInvalid": "Please enter a valid email",
   "product.paymentMethod": "Payment",
   "product.paymentHint": "Auto-delivery after payment",
+  "product.localTestDeliveryHint": "Local checkout test. Buy Now uses available stock and opens your order to show the card keys.",
+  "product.localTestDelivered": "Test order delivered",
   "product.deliveryAuto": "Auto Delivery",
   "product.deliveryManual": "Manual Delivery",
   "product.viewTiered": "View Tiered Pricing",
@@ -809,6 +817,7 @@ const en: Record<keyof typeof zh, string> = {
   "payment.paidButNotDelivered": "Paid but not delivered? Check order",
   "payment.contactSupport": "Contact Support",
   "payment.alipay": "Alipay",
+  "payment.localTest": "Local checkout test",
   "payment.wechat": "WeChat Pay",
   "payment.statusRefreshed": "Status refreshed",
   // USDT payment
@@ -925,6 +934,7 @@ const en: Record<keyof typeof zh, string> = {
 
   // Admin
   "admin.dashboard": "Dashboard",
+  "admin.packages": "Packages",
   "admin.products": "Products",
   "admin.categories": "Categories",
   "admin.cardKeys": "Card Keys",

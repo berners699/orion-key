@@ -3,6 +3,7 @@ package com.orionkey.service.impl;
 import com.orionkey.entity.CardKey;
 import com.orionkey.entity.Order;
 import com.orionkey.entity.OrderItem;
+import com.orionkey.license.CardLicenseSecret;
 import com.orionkey.repository.CardKeyRepository;
 import com.orionkey.repository.OrderItemRepository;
 import com.orionkey.repository.OrderRepository;
@@ -33,6 +34,7 @@ public class EmailServiceImpl implements EmailService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final CardKeyRepository cardKeyRepository;
+    private final CardLicenseSecret cardLicenseSecret;
     private final SiteConfigRepository siteConfigRepository;
 
     @Value("${mail.enabled:false}")
@@ -154,7 +156,7 @@ public class EmailServiceImpl implements EmailService {
             sb.append("<div style=\"padding:12px 16px;\">");
             for (CardKey key : entry.getValue()) {
                 sb.append("<div style=\"background-color:#fafafa;border:1px solid #eee;border-radius:4px;padding:8px 12px;margin-bottom:6px;font-family:'Courier New',Courier,monospace;font-size:13px;color:#222;word-break:break-all;\">")
-                  .append(escapeHtml(key.getContent())).append("</div>");
+                  .append(escapeHtml(cardLicenseSecret.reveal(key))).append("</div>");
             }
             sb.append("</div></div>");
         }

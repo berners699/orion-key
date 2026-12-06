@@ -145,7 +145,7 @@ export function StoreShell({ siteName, children }: StoreShellProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div data-store-shell className="flex min-h-screen flex-col">
       <VisitTracker />
       {isMaintenance && isAdmin && <MaintenanceAdminBanner />}
       <AnnouncementBar />

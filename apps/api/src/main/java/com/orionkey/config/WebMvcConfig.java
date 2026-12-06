@@ -1,14 +1,19 @@
 package com.orionkey.config;
 
+import com.orionkey.service.ClientPackageService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.resource.PathResourceResolver;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -66,6 +71,20 @@ public class WebMvcConfig implements WebMvcConfigurer {
         }
         String location = "file:" + dir.toString().replace('\\', '/') + "/";
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(location);
+                .addResourceLocations(location)
+                .resourceChain(false)
+                .addResolver(new PathResourceResolver() {
+                    @Override
+                    protected boolean checkResource(Resource resource, Resource location) throws IOException {
+                        if (!super.checkResource(resource, location)) {
+                            return false;
+                        }
+                        Path root = location.getFile().toPath().toRealPath();
+                        Path file = resource.getFile().toPath().toRealPath();
+                        Path packageDir = root.resolve(ClientPackageService.PACKAGE_DIRECTORY);
+                        return file.startsWith(root)
+                                && (!Files.isDirectory(packageDir) || !file.startsWith(packageDir.toRealPath()));
+                    }
+                });
     }
 }

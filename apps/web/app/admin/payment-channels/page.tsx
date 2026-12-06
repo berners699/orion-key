@@ -97,6 +97,7 @@ const PROVIDER_OPTIONS: ProviderOption[] = [
 ]
 
 const PROVIDER_MAP = Object.fromEntries(PROVIDER_OPTIONS.map(p => [p.type, p]))
+const BEPUSDT_REQUIRED = ["api_url", "api_token", "notify_url"]
 
 /** 获取 provider 的显示标签 */
 function getProviderLabel(type: string): string {
@@ -241,17 +242,26 @@ export default function AdminPaymentChannelsPage() {
 
   const handleConfigChange = (key: string, value: string) => {
     setConfigData(prev => ({ ...prev, [key]: value }))
+    setFormErrors(prev => ({ ...prev, [key]: false }))
   }
 
   const handleSave = async () => {
     const errors: Record<string, boolean> = {}
     if (!formData.provider_type || !formData.channel_code.trim()) errors.provider = true
     if (!formData.channel_name.trim()) errors.channel_name = true
+    if (formData.provider_type === "usdt" && formData.is_enabled) {
+      for (const key of BEPUSDT_REQUIRED) {
+        if (!configData[key]?.trim()) errors[key] = true
+      }
+    }
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors)
       const messages: string[] = []
       if (errors.provider) messages.push("支付提供商")
       if (errors.channel_name) messages.push("渠道名称")
+      for (const field of PROVIDER_MAP.usdt.configFields) {
+        if (errors[field.key]) messages.push(field.label)
+      }
       toast.error(`请填写：${messages.join("、")}`)
       if (errors.provider) {
         providerBtnRef.current?.focus()
@@ -259,6 +269,8 @@ export default function AdminPaymentChannelsPage() {
       } else if (errors.channel_name) {
         channelNameRef.current?.focus()
         channelNameRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      } else {
+        document.getElementById(`payment-config-${Object.keys(errors)[0]}`)?.focus()
       }
       return
     }
@@ -336,6 +348,9 @@ export default function AdminPaymentChannelsPage() {
   const getConfigStatus = (channel: PaymentChannelItem) => {
     const config = channel.config_data
     if (!config || typeof config !== "object") return false
+    if (channel.provider_type === "usdt") {
+      return BEPUSDT_REQUIRED.every(key => Boolean(String((config as Record<string, unknown>)[key] ?? "").trim()))
+    }
     return Object.values(config).some(v => v != null && String(v).trim() !== "")
   }
 
@@ -613,10 +628,14 @@ export default function AdminPaymentChannelsPage() {
               </div>
               {currentProvider.configFields.map((field) => (
                 <div key={field.key} className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-muted-foreground">{field.label}</label>
+                  <label htmlFor={`payment-config-${field.key}`} className="text-xs font-medium text-muted-foreground">
+                    {field.label}{currentProvider.type === "usdt" && formData.is_enabled && BEPUSDT_REQUIRED.includes(field.key) && " *"}
+                  </label>
                   <input
+                    id={`payment-config-${field.key}`}
+                    aria-invalid={formErrors[field.key] || undefined}
                     type={field.type === "password" && !showKeys ? "password" : "text"}
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={cn("h-9 rounded-md border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring", formErrors[field.key] ? "border-destructive" : "border-input")}
                     placeholder={field.placeholder}
                     value={configData[field.key] ?? ""}
                     onChange={(e) => handleConfigChange(field.key, e.target.value)}

@@ -50,6 +50,9 @@ services:
       DB_USERNAME: orion
       DB_PASSWORD: ${DB_PASSWORD:?请配置应用数据库密码}
       JWT_SECRET: ${JWT_SECRET:?请配置JWT密钥}
+      CARD_LICENSE_PREFIX: ${CARD_LICENSE_PREFIX:-XY}
+      CARD_LICENSE_ENCRYPTION_KEY: ${CARD_LICENSE_ENCRYPTION_KEY:-}
+      CARD_LICENSE_API_KEY: ${CARD_LICENSE_API_KEY:-}
       PASSWORD_PLAIN: "false"
       UPLOAD_PATH: /app/uploads
       MAIL_ENABLED: "false"
@@ -57,7 +60,9 @@ services:
       MAIL_PORT: "465"
       MAIL_USERNAME: noreply@localhost
       MAIL_PASSWORD: ""
-      MAIL_SITE_URL: ${SITE_URL:-http://177.2.18.123}
+      MAIL_SITE_URL: ${SITE_URL:-http://177.2.18.123:3000}
+      # 浏览器访问域名或 IP 时会带上 Origin。未列入的来源会被 Spring 以 Invalid CORS request 拒绝登录和注册。
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://yangguo.trade:3000,http://177.2.18.123:3000,http://localhost:3000,http://localhost:3001}
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
@@ -91,7 +96,8 @@ services:
       BACKEND_URL: http://api:8083
       NODE_OPTIONS: --max-old-space-size=128
     ports:
-      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+      # 网站直接发布在宿主机 3000。80 端口已被其他站点占用，不再经 Nginx 转发。
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy

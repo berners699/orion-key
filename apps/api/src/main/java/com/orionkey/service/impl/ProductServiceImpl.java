@@ -7,9 +7,12 @@ import com.orionkey.entity.Product;
 import com.orionkey.entity.ProductSpec;
 import com.orionkey.entity.WholesaleRule;
 import com.orionkey.exception.BusinessException;
+import com.orionkey.license.CardLicenseStockLock;
+import com.orionkey.license.CardLicenseType;
 import com.orionkey.repository.CardKeyRepository;
 import com.orionkey.repository.OrderItemRepository;
 import com.orionkey.repository.ProductRepository;
+import com.orionkey.repository.ProductCategoryRepository;
 import com.orionkey.repository.ProductSpecRepository;
 import com.orionkey.repository.WholesaleRuleRepository;
 import com.orionkey.service.ProductService;
@@ -28,6 +31,8 @@ import java.util.*;
 public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
+    private final ProductCategoryRepository categoryRepository;
+    private final CardLicenseStockLock licenseStockLock;
     private final ProductSpecRepository productSpecRepository;
     private final WholesaleRuleRepository wholesaleRuleRepository;
     private final CardKeyRepository cardKeyRepository;
@@ -66,6 +71,7 @@ public class ProductServiceImpl implements ProductService {
                 .filter(p -> p.getIsDeleted() == 0)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "商品不存在"));
         Map<String, Object> detail = toProductDetail(product);
+        detail.put("card_license_type", product.getCardLicenseType());
         detail.put("is_enabled", product.isEnabled());
         detail.put("sort_order", product.getSortOrder());
         detail.put("low_stock_threshold", product.getLowStockThreshold());
@@ -85,6 +91,7 @@ public class ProductServiceImpl implements ProductService {
         }
         var list = productPage.getContent().stream().map(p -> {
             Map<String, Object> detail = toProductDetail(p);
+            detail.put("card_license_type", p.getCardLicenseType());
             detail.put("is_enabled", p.isEnabled());
             detail.put("sort_order", p.getSortOrder());
             detail.put("low_stock_threshold", p.getLowStockThreshold());
@@ -114,16 +121,24 @@ public class ProductServiceImpl implements ProductService {
         if (req.containsKey("is_enabled")) product.setEnabled((boolean) req.get("is_enabled"));
         if (req.containsKey("initial_sales")) product.setInitialSales(((Number) req.get("initial_sales")).intValue());
         if (req.containsKey("sort_order")) product.setSortOrder(((Number) req.get("sort_order")).intValue());
+        applyCardLicenseType(product, req);
+        if (product.getCardLicenseType() != null) {
+            product.setTitle(product.getCardLicenseType().productTitle());
+        }
         productRepository.save(product);
-        return toProductDetail(product);
+        var result = toProductDetail(product);
+        result.put("card_license_type", product.getCardLicenseType());
+        return result;
     }
 
     @Override
     @Transactional
     public void updateProduct(UUID id, Map<String, Object> req) {
+        licenseStockLock.lock();
         Product product = productRepository.findById(id)
                 .filter(p -> p.getIsDeleted() == 0)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "商品不存在"));
+        var previousLicenseType = product.getCardLicenseType();
         if (req.containsKey("title")) product.setTitle((String) req.get("title"));
         if (req.containsKey("description")) product.setDescription((String) req.get("description"));
         if (req.containsKey("detail_md")) product.setDetailMd((String) req.get("detail_md"));
@@ -131,7 +146,22 @@ public class ProductServiceImpl implements ProductService {
         if (req.containsKey("base_price")) product.setBasePrice(new BigDecimal(req.get("base_price").toString()));
         if (req.containsKey("currency")) product.setCurrency((String) req.get("currency"));
         if (req.containsKey("delivery_type")) product.setDeliveryType((String) req.get("delivery_type"));
-        if (req.containsKey("category_id")) product.setCategoryId(UUID.fromString((String) req.get("category_id")));
+        if (req.containsKey("category_id")) {
+            UUID categoryId = UUID.fromString((String) req.get("category_id"));
+            if (!categoryId.equals(product.getCategoryId())) {
+                product.setCardLicenseType(null);
+            }
+            product.setCategoryId(categoryId);
+        }
+        applyCardLicenseType(product, req);
+        if (product.getCardLicenseType() != null && (req.containsKey("title") || req.containsKey("card_license_type"))) {
+            product.setTitle(product.getCardLicenseType().productTitle());
+        }
+        if (previousLicenseType != null && previousLicenseType != product.getCardLicenseType()
+                && cardKeyRepository.existsByProductIdAndLicenseDigestIsNotNullAndStatusIn(
+                        id, List.of(CardKeyStatus.AVAILABLE, CardKeyStatus.LOCKED))) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该商品仍有未售出的生成卡密，处理库存后才能修改卡密类型");
+        }
         if (req.containsKey("low_stock_threshold")) product.setLowStockThreshold(((Number) req.get("low_stock_threshold")).intValue());
         if (req.containsKey("wholesale_enabled")) product.setWholesaleEnabled((boolean) req.get("wholesale_enabled"));
         if (req.containsKey("spec_enabled")) product.setSpecEnabled((boolean) req.get("spec_enabled"));
@@ -141,9 +171,32 @@ public class ProductServiceImpl implements ProductService {
         productRepository.save(product);
     }
 
+    private void applyCardLicenseType(Product product, Map<String, Object> request) {
+        if (!request.containsKey("card_license_type")) {
+            return;
+        }
+        Object value = request.get("card_license_type");
+        if (value == null) {
+            product.setCardLicenseType(null);
+            return;
+        }
+        var type = CardLicenseType.parse(value);
+        if (product.getCardLicenseType() != null) {
+            product.setCardLicenseType(type);
+            return;
+        }
+        boolean licenseCategory = categoryRepository.existsByIdAndNameAndIsDeleted(
+                product.getCategoryId(), CardLicenseType.CATEGORY_NAME, 0);
+        if (!licenseCategory) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有挂机卡密分类的商品可以配置卡密类型");
+        }
+        product.setCardLicenseType(type);
+    }
+
     @Override
     @Transactional
     public void deleteProduct(UUID id) {
+        licenseStockLock.lock();
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "商品不存在"));
         product.setIsDeleted(1);
@@ -159,6 +212,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void createSpec(UUID productId, Map<String, Object> req) {
+        licenseStockLock.lock();
         productRepository.findById(productId)
                 .filter(p -> p.getIsDeleted() == 0)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "商品不存在"));
@@ -201,6 +255,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void deleteSpec(UUID productId, UUID specId) {
+        licenseStockLock.lock();
         ProductSpec spec = productSpecRepository.findById(specId)
                 .filter(s -> s.getProductId().equals(productId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SPEC_NOT_FOUND, "规格不存在"));

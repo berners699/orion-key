@@ -6,10 +6,14 @@ import { toast } from "sonner"
 import Link from "next/link"
 import { cn, getCurrencySymbol } from "@/lib/utils"
 import { Modal } from "@/components/ui/modal"
+import {
+  CARD_LICENSE_CATEGORY, CARD_LICENSE_GENERATION_FORM, CARD_LICENSE_TYPES,
+  CardLicenseGenerator, inferCardLicenseType,
+} from "@/components/admin/card-license-generator"
 import { useLocale } from "@/lib/context"
 import { adminProductApi, adminCategoryApi, adminCardKeyApi, currencyApi, withMockFallback } from "@/services/api"
 import { mockCategories } from "@/lib/mock-data"
-import type { ProductDetail, Category, ProductSpec, CurrencyItem } from "@/types"
+import type { ProductDetail, Category, ProductSpec, CurrencyItem, CardLicenseType } from "@/types"
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/svg+xml"]
 const ALLOWED_IMAGE_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.bmp,.svg"
@@ -46,6 +50,7 @@ export default function AdminProductsPage() {
   const [uploading, setUploading] = useState(false)
   const [detailUploading, setDetailUploading] = useState(false)
   const [specsEnabled, setSpecsEnabled] = useState(false)
+  const [cardLicenseType, setCardLicenseType] = useState<CardLicenseType>("M30")
   const detailTextareaRef = useRef<HTMLTextAreaElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
   const categoryRef = useRef<HTMLSelectElement>(null)
@@ -75,6 +80,8 @@ export default function AdminProductsPage() {
   const [importSpecId, setImportSpecId] = useState("")
   const [importContent, setImportContent] = useState("")
   const [importing, setImporting] = useState(false)
+  const [legacyGeneratorType, setLegacyGeneratorType] = useState<CardLicenseType | "">("")
+  const [generating, setGenerating] = useState(false)
 
   const fetchProducts = useCallback(async () => {
     setLoading(true)
@@ -142,9 +149,20 @@ export default function AdminProductsPage() {
   useEffect(() => { fetchProducts() }, [fetchProducts])
 
   const getCategoryName = (id: string) => categories.find(c => c.id === id)?.name || "-"
+  const canSetLicenseType = getCategoryName(formData.category_id) === CARD_LICENSE_CATEGORY
+    || Boolean(editingProduct?.card_license_type && editingProduct.category_id === formData.category_id)
+  const productTitle = canSetLicenseType ? CARD_LICENSE_TYPES[cardLicenseType].label : formData.title
+  const hasLicenseGenerator = showImportModal && (
+    showImportModal.card_license_type || getCategoryName(showImportModal.category_id) === CARD_LICENSE_CATEGORY
+  )
+  const knownGeneratorType = showImportModal?.card_license_type
+    ?? (showImportModal && hasLicenseGenerator ? inferCardLicenseType(showImportModal.title) : undefined)
+  const generationType = knownGeneratorType || legacyGeneratorType
+  const needsGeneratorSpec = Boolean(showImportModal?.spec_enabled && showImportModal.specs.length > 0)
 
   const handleEdit = (product: ProductDetail) => {
     setEditingProduct(product)
+    setCardLicenseType(product.card_license_type ?? inferCardLicenseType(product.title) ?? "M30")
     setFormData({
       title: product.title,
       description: product.description || "",
@@ -210,7 +228,7 @@ export default function AdminProductsPage() {
 
   const handleSave = async () => {
     const errors: Record<string, boolean> = {}
-    if (!formData.title.trim()) errors.title = true
+    if (!productTitle.trim()) errors.title = true
     if (!formData.category_id) errors.category_id = true
     if (!specsEnabled && (!formData.base_price || parseFloat(formData.base_price) <= 0)) errors.base_price = true
 
@@ -248,10 +266,11 @@ export default function AdminProductsPage() {
       }
 
       const payload = {
-        title: formData.title,
+        title: productTitle,
         description: formData.description || undefined,
         detail_md: formData.detail_md || undefined,
         category_id: formData.category_id,
+        card_license_type: canSetLicenseType ? cardLicenseType : null,
         base_price: basePrice,
         currency: formData.currency,
         cover_url: formData.cover_url || undefined,
@@ -324,9 +343,23 @@ export default function AdminProductsPage() {
     setEditingProduct(null)
     setFormData({ title: "", description: "", detail_md: "", category_id: "", base_price: "", currency: "CNY", cover_url: "", low_stock_threshold: "10", wholesale_enabled: false, is_enabled: true, initial_sales: "", sort_order: "", delivery_type: "AUTO" })
     setFormSpecs([])
+    setCardLicenseType("M30")
     setSpecsEnabled(false)
     setSpecDeleteConfirm(null)
     setFormErrors({})
+  }
+
+  const openImportModal = (product: ProductDetail) => {
+    const isLicenseProduct = product.card_license_type || getCategoryName(product.category_id) === CARD_LICENSE_CATEGORY
+    setImportSpecId(isLicenseProduct && product.spec_enabled && product.specs.length === 1 ? product.specs[0].id : "")
+    setImportContent("")
+    setLegacyGeneratorType("")
+    setShowImportModal(product)
+  }
+
+  const closeImportModal = () => {
+    if (generating || importing) return
+    setShowImportModal(null)
   }
 
   const handleImport = async () => {
@@ -358,6 +391,22 @@ export default function AdminProductsPage() {
       setImporting(false)
     }
   }
+
+  const currencyField = (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-sm font-medium text-foreground">货币类型</label>
+      <select
+        className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        value={formData.currency}
+        onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+      >
+        {currencies.map(c => (
+          <option key={c.code} value={c.code}>{c.code} - {c.name}</option>
+        ))}
+        {currencies.length === 0 && <option value="CNY">CNY - 人民币</option>}
+      </select>
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -481,7 +530,7 @@ export default function AdminProductsPage() {
                         <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="编辑" onClick={() => handleEdit(product)}>
                           <Edit className="h-4 w-4" />
                         </button>
-                        <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="导入卡密" onClick={() => { setShowImportModal(product); setImportSpecId("") }}>
+                        <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="导入卡密" onClick={() => openImportModal(product)}>
                           <KeyRound className="h-4 w-4" />
                         </button>
                         <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title={product.is_enabled !== false ? "下架" : "上架"} onClick={() => handleToggleStatus(product)}>
@@ -526,39 +575,37 @@ export default function AdminProductsPage() {
               </button>
             </div>
             <div className="flex flex-col gap-5 p-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="product-category" className="text-sm font-medium text-foreground">{t("admin.categoryReq")}</label>
+                  <select id="product-category" ref={categoryRef} className={cn("h-10 rounded-lg border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2", formErrors.category_id ? "border-destructive ring-destructive/20" : "border-input focus:ring-ring")} value={formData.category_id} onChange={(e) => { setFormData({ ...formData, category_id: e.target.value }); setFormErrors(prev => ({ ...prev, category_id: false })) }}>
+                    <option value="">请选择分类</option>
+                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                {canSetLicenseType && (
+                  <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+                    卡密类型
+                    <select className="h-10 rounded-lg border border-input bg-background px-3 focus:outline-none focus:ring-2 focus:ring-ring" value={cardLicenseType} onChange={event => setCardLicenseType(event.target.value as CardLicenseType)}>
+                      {Object.entries(CARD_LICENSE_TYPES).map(([code, type]) => (
+                        <option key={code} value={code}>{type.label} · {type.validity}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {!canSetLicenseType && currencyField}
+              </div>
               {/* 商品名称 */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-foreground">{t("admin.productNameReq")}</label>
-                <input ref={titleRef} type="text" className={cn("h-10 rounded-lg border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2", formErrors.title ? "border-destructive ring-destructive/20" : "border-input focus:ring-ring")} placeholder="请输入商品名称" value={formData.title} onChange={(e) => { setFormData({ ...formData, title: e.target.value }); setFormErrors(prev => ({ ...prev, title: false })) }} />
+                <label htmlFor="product-title" className="text-sm font-medium text-foreground">{t("admin.productNameReq")}</label>
+                <input id="product-title" ref={titleRef} type="text" disabled={canSetLicenseType} className={cn("h-10 rounded-lg border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-muted", formErrors.title && !canSetLicenseType ? "border-destructive ring-destructive/20" : "border-input focus:ring-ring")} placeholder="请输入商品名称" value={productTitle} onChange={(e) => { setFormData({ ...formData, title: e.target.value }); setFormErrors(prev => ({ ...prev, title: false })) }} />
               </div>
               {/* 商品简介 */}
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium text-foreground">{t("admin.productBrief")}</label>
                 <input type="text" className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring" placeholder="简短描述商品特点" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
               </div>
-              {/* 分类 + 货币类型 */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-medium text-foreground">{t("admin.categoryReq")}</label>
-                  <select ref={categoryRef} className={cn("h-10 rounded-lg border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2", formErrors.category_id ? "border-destructive ring-destructive/20" : "border-input focus:ring-ring")} value={formData.category_id} onChange={(e) => { setFormData({ ...formData, category_id: e.target.value }); setFormErrors(prev => ({ ...prev, category_id: false })) }}>
-                    <option value="">请选择分类</option>
-                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-medium text-foreground">货币类型</label>
-                  <select
-                    className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    value={formData.currency}
-                    onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                  >
-                    {currencies.map(c => (
-                      <option key={c.code} value={c.code}>{c.code} - {c.name}</option>
-                    ))}
-                    {currencies.length === 0 && <option value="CNY">CNY - 人民币</option>}
-                  </select>
-                </div>
-              </div>
+              {canSetLicenseType && <div className="sm:w-1/2 sm:pr-2">{currencyField}</div>}
               {/* 基础售价 + 封面图片 */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
@@ -845,35 +892,69 @@ export default function AdminProductsPage() {
       </Modal>
 
       {/* Import Card Keys Modal */}
-      <Modal open={showImportModal !== null} onClose={() => setShowImportModal(null)} className="max-w-2xl">
-            <div className="border-b border-border px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground">{t("admin.importKeys")} — {showImportModal?.title}</h2>
-              <button type="button" onClick={() => setShowImportModal(null)} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors">
-                <X className="h-5 w-5" />
+      <Modal open={showImportModal !== null} onClose={closeImportModal} className="max-w-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
+          <h2 className="text-lg font-semibold text-foreground">{t("admin.importKeys")} — {showImportModal?.title}</h2>
+          <div className="ml-auto flex items-center gap-2">
+            {hasLicenseGenerator && (
+              <button type="submit" form={CARD_LICENSE_GENERATION_FORM} disabled={generating || importing || !generationType || (needsGeneratorSpec && !importSpecId)} className="inline-flex items-center gap-1.5 rounded-lg border border-input px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50">
+                {generating ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+                {generating ? "正在生成" : "生成"}
               </button>
-            </div>
-            <div className="flex flex-col gap-5 p-6">
-              {showImportModal && showImportModal.specs.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-medium text-foreground">{t("admin.selectSpec")}</label>
-                  <select className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring" value={importSpecId} onChange={(e) => setImportSpecId(e.target.value)}>
-                    <option value="">默认规格</option>
-                    {showImportModal.specs.map((spec) => (
-                      <option key={spec.id} value={spec.id}>{spec.name}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-foreground">{t("admin.importContent")}</label>
-                <textarea className="min-h-48 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground font-mono break-all focus:outline-none focus:ring-2 focus:ring-ring" placeholder={"请输入卡密，每行一个\n例如：\nXXXX-YYYY-ZZZZ-AAAA\nBBBB-CCCC-DDDD-EEEE"} value={importContent} onChange={(e) => setImportContent(e.target.value)} />
-              </div>
-              <p className="text-xs text-muted-foreground">提示：支持批量导入，每行一个卡密。导入后会自动增加对应的库存数量。</p>
-            </div>
-            <div className="flex justify-end gap-3 border-t border-border px-6 py-4">
-              <button type="button" className="rounded-lg border border-input bg-transparent px-4 py-2 text-sm font-medium text-foreground hover:bg-accent transition-colors" onClick={() => setShowImportModal(null)}>{t("admin.cancel")}</button>
-              <button type="button" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50" onClick={handleImport} disabled={importing}>{importing ? t("admin.saving") : t("admin.import")}</button>
-            </div>
+            )}
+            <button type="button" aria-label="关闭" disabled={generating || importing} onClick={closeImportModal} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-col gap-5 p-6">
+          {showImportModal && showImportModal.specs.length > 0 && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+              {t("admin.selectSpec")}
+              <select disabled={generating || importing} className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring" value={importSpecId} onChange={event => setImportSpecId(event.target.value)}>
+                <option value="">{hasLicenseGenerator && needsGeneratorSpec ? "请选择规格" : "默认规格"}</option>
+                {showImportModal.specs.map(spec => (
+                  <option key={spec.id} value={spec.id}>{spec.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {hasLicenseGenerator && !knownGeneratorType && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+              卡密类型
+              <select disabled={generating || importing} className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring" value={legacyGeneratorType} onChange={event => setLegacyGeneratorType(event.target.value as CardLicenseType | "")}>
+                <option value="">请选择卡密类型</option>
+                {Object.entries(CARD_LICENSE_TYPES).map(([code, type]) => (
+                  <option key={code} value={code}>{type.label} · {type.validity}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {hasLicenseGenerator && showImportModal && generationType && (
+            <CardLicenseGenerator
+              key={showImportModal.id}
+              productId={showImportModal.id}
+              specId={needsGeneratorSpec ? importSpecId || null : null}
+              cardType={generationType}
+              onGenerated={() => {
+                setShowImportModal(product => product && { ...product, card_license_type: generationType })
+                void fetchProducts()
+              }}
+              onBusyChange={setGenerating}
+            />
+          )}
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+            {t("admin.importContent")}
+            <textarea className="min-h-48 rounded-lg border border-input bg-background px-3 py-2 font-mono text-sm text-foreground break-all focus:outline-none focus:ring-2 focus:ring-ring" placeholder={"请输入卡密，每行一个\n例如：\nXXXX-YYYY-ZZZZ-AAAA\nBBBB-CCCC-DDDD-EEEE"} value={importContent} onChange={event => setImportContent(event.target.value)} />
+          </label>
+          <p className="text-xs text-muted-foreground">提示：支持批量导入，每行一个卡密。导入后会自动增加对应的库存数量。</p>
+        </div>
+        <div className="flex justify-end gap-3 border-t border-border px-6 py-4">
+          <button type="button" disabled={generating || importing} className="rounded-lg border border-input bg-transparent px-4 py-2 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50" onClick={closeImportModal}>{t("admin.cancel")}</button>
+          <button type="button" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50" onClick={handleImport} disabled={generating || importing}>
+            {importing ? t("admin.saving") : t("admin.import")}
+          </button>
+        </div>
       </Modal>
     </div>
   )

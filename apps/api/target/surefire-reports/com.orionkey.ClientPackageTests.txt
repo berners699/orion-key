@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.orionkey.ClientPackageTests
+-------------------------------------------------------------------------------
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.796 s -- in com.orionkey.ClientPackageTests

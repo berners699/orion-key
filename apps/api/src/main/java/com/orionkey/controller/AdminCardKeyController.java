@@ -2,11 +2,18 @@ package com.orionkey.controller;
 
 import com.orionkey.annotation.LogOperation;
 import com.orionkey.common.ApiResponse;
+import com.orionkey.constant.ErrorCode;
 import com.orionkey.context.RequestContext;
 import com.orionkey.service.AdminCardKeyService;
+import com.orionkey.license.CardLicenseGenerator;
+import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,6 +23,20 @@ import java.util.UUID;
 public class AdminCardKeyController {
 
     private final AdminCardKeyService adminCardKeyService;
+    private final CardLicenseGenerator licenseGenerator;
+
+    @PostMapping("/generate")
+    public ResponseEntity<ApiResponse<List<CardLicenseGenerator.Generated>>> generateCardKeys(
+            @Valid @RequestBody CardLicenseGenerator.Request request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(licenseGenerator.generate(request)));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> invalidBody() {
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.error(ErrorCode.BAD_REQUEST, "卡密请求格式错误"));
+    }
 
     @GetMapping("/list")
     public ApiResponse<?> listCardKeys(

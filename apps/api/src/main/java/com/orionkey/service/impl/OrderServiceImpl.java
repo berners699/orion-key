@@ -4,13 +4,17 @@ import com.orionkey.constant.CardKeyStatus;
 import com.orionkey.constant.ErrorCode;
 import com.orionkey.constant.OrderStatus;
 import com.orionkey.constant.OrderType;
+import com.orionkey.constant.UserRole;
 import com.orionkey.entity.*;
 import com.orionkey.exception.BusinessException;
 import com.orionkey.repository.*;
+import com.orionkey.service.DeliverService;
 import com.orionkey.service.OrderService;
 import com.orionkey.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,10 +39,21 @@ public class OrderServiceImpl implements OrderService {
     private final SiteConfigRepository siteConfigRepository;
     private final PaymentChannelRepository paymentChannelRepository;
     private final PaymentService paymentService;
+    private final DeliverService deliverService;
+    private final UserRepository userRepository;
+
+    @Value("${checkout.local-test-delivery:false}")
+    private boolean localTestDeliveryEnabled;
 
     @Override
     @Transactional
     public Map<String, Object> createDirectOrder(Map<String, Object> req, UUID userId, String clientIp, String sessionToken) {
+        String paymentMethod = (String) req.get("payment_method");
+        boolean localTestDelivery = LOCAL_TEST_PAYMENT_METHOD.equals(paymentMethod);
+        if (localTestDelivery) {
+            requireLocalTestAdmin(userId);
+        }
+
         String device = (String) req.get("device");
         String idempotencyKey = (String) req.get("idempotency_key");
         if (idempotencyKey != null) {
@@ -50,6 +65,9 @@ public class OrderServiceImpl implements OrderService {
                         || (userId == null && existingOrder.getUserId() == null
                             && Objects.equals(sessionToken, existingOrder.getSessionToken()));
                 if (sameOwner) {
+                    if (localTestDelivery != LOCAL_TEST_PAYMENT_METHOD.equals(existingOrder.getPaymentMethod())) {
+                        throw new BusinessException(ErrorCode.BAD_REQUEST, "订单已使用其他结账模式创建，请重新发起购买");
+                    }
                     return buildOrderResult(existingOrder, device);
                 }
                 // 不同用户/会话的相同幂等键 — 清除以避免唯一约束冲突，视为无幂等键的新订单
@@ -61,6 +79,9 @@ public class OrderServiceImpl implements OrderService {
         UUID specId = req.get("spec_id") != null ? UUID.fromString((String) req.get("spec_id")) : null;
         int quantity = ((Number) req.get("quantity")).intValue();
         String email = (String) req.get("email");
+        if (localTestDelivery && (email == null || email.isBlank())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "未填写查询邮箱");
+        }
 
         // F4: 购买数量校验（读取后台配置，兜底 999）
         int maxQuantity = getMaxPurchasePerUser();
@@ -71,12 +92,17 @@ public class OrderServiceImpl implements OrderService {
 
         // F14: 提前提取 email，用于 pending 订单限制（email + IP 双维度防刷）
         checkPendingOrderLimits(userId, clientIp, email);
-        String paymentMethod = (String) req.get("payment_method");
-        validatePaymentMethod(paymentMethod);
+        // 仅本地免支付订单跳过渠道校验。关闭开关后，商品页继续使用常规支付渠道。
+        if (!localTestDelivery) {
+            validatePaymentMethod(paymentMethod);
+        }
 
         Product product = productRepository.findById(productId)
                 .filter(p -> p.getIsDeleted() == 0 && p.isEnabled())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "商品不存在或已下架"));
+        if (localTestDelivery && !"AUTO".equals(product.getDeliveryType())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "仅自动发货商品支持本地免支付测试");
+        }
 
         // F18: 规格模式安全校验 — 防止通过伪造 spec_id 访问非当前模式的库存池或获取不同价格
         validateSpecConsistency(product, specId);
@@ -101,8 +127,9 @@ public class OrderServiceImpl implements OrderService {
         order.setUserId(userId);
         order.setEmail(email);
         order.setTotalAmount(totalAmount);
-        order.setActualAmount(totalAmount);
-        order.setStatus(OrderStatus.PENDING);
+        order.setActualAmount(localTestDelivery ? BigDecimal.ZERO : totalAmount);
+        // 本地订单在同一事务内进入现有发货流程，不填写实际付款时间。
+        order.setStatus(localTestDelivery ? OrderStatus.PAID : OrderStatus.PENDING);
         order.setOrderType(OrderType.DIRECT);
         order.setPaymentMethod(paymentMethod);
         order.setExpiresAt(LocalDateTime.now().plusMinutes(expireMinutes));
@@ -128,7 +155,22 @@ public class OrderServiceImpl implements OrderService {
         item.setSubtotal(totalAmount);
         orderItemRepository.save(item);
 
+        if (localTestDelivery) {
+            deliverService.deliverOrders(Map.of("order_ids", List.of(order.getId().toString())));
+            if (order.getStatus() != OrderStatus.DELIVERED) {
+                throw new BusinessException(ErrorCode.INSUFFICIENT_STOCK, "库存不足");
+            }
+        }
         return buildOrderResult(order, device);
+    }
+
+    private void requireLocalTestAdmin(UUID userId) {
+        if (!localTestDeliveryEnabled || userId == null || userRepository.findById(userId)
+                .filter(user -> user.getIsDeleted() == 0 && user.getRole() == UserRole.ADMIN)
+                .filter(user -> user.getLockUntil() == null || !user.getLockUntil().isAfter(LocalDateTime.now()))
+                .isEmpty()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "本地免支付发卡未启用或当前账户无权限", HttpStatus.FORBIDDEN);
+        }
     }
 
     @Override
@@ -359,6 +401,9 @@ public class OrderServiceImpl implements OrderService {
     private Map<String, Object> buildOrderResult(Order order, String device) {
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
         Map<String, Object> orderDetail = toOrderDetail(order, items);
+        if (LOCAL_TEST_PAYMENT_METHOD.equals(order.getPaymentMethod()) && order.getStatus() == OrderStatus.DELIVERED) {
+            return Map.of("order", orderDetail);
+        }
         Map<String, Object> payment = paymentService.createPayment(
                 order.getId(), order.getPaymentMethod(), order.getActualAmount(), device);
 

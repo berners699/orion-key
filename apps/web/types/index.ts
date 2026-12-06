@@ -20,6 +20,51 @@ export interface PaginatedData<T> {
   pagination: Pagination
 }
 
+export type ClientPlatformName = "WINDOWS" | "ANDROID" | "MACOS" | "IOS"
+export type ClientPackageStatus = "PUBLISHED" | "TESTING" | "OFFLINE"
+
+export interface ClientPackagePublic {
+  id: number | null
+  name: string | null
+  platform: ClientPlatformName
+  version_name: string | null
+  version_code: number | null
+  changelog: string | null
+  file_size: number | null
+  original_filename: string | null
+  force_update: boolean
+  min_os: string | null
+  updated_at: string | null
+  download_path: string | null
+  available: boolean
+}
+
+export interface ClientPackageLatest {
+  product_name: string
+  platforms: ClientPackagePublic[]
+}
+
+export interface ClientPackageAdmin {
+  id: number
+  name: string
+  platform: ClientPlatformName
+  version_name: string
+  version_code: number
+  changelog: string | null
+  status: ClientPackageStatus
+  file_size: number
+  original_filename: string
+  force_update: boolean
+  min_os: string | null
+  internal_note: string | null
+  updated_at: string | null
+  download_path: string
+}
+
+export interface ClientPackageAdminPage extends PaginatedData<ClientPackageAdmin> {
+  counts: Record<string, number>
+}
+
 // ============================================================
 // Auth
 // ============================================================
@@ -81,6 +126,21 @@ export interface WholesaleRule {
   unit_price: number
 }
 
+export type CardLicenseType = "T01" | "D01" | "W07" | "M30" | "Q90" | "Y365" | "PER" | "CNT"
+
+export interface GeneratedCardLicense {
+  id: string
+  card_key: string
+  card_type: CardLicenseType
+  duration_minutes?: number | null
+  max_activations?: number | null
+  activation_count: number
+  created_at: string
+  first_activated_at?: string | null
+  expires_at?: string | null
+  status: "AVAILABLE" | "LOCKED" | "SOLD" | "INVALID"
+}
+
 /** Product list item (returned by GET /products) */
 export interface ProductCard {
   id: string
@@ -109,6 +169,7 @@ export interface ProductDetail extends ProductCard {
   wholesale_rules: WholesaleRule[]
   low_stock_threshold?: number
   category_name?: string
+  card_license_type?: CardLicenseType | null
   updated_at?: string
 }
 
@@ -200,6 +261,8 @@ export interface CreateOrderResult {
   payment: PaymentCreateResult
 }
 
+export type CreateDirectOrderResult = CreateOrderResult | { order: OrderDetail; payment?: never }
+
 export interface DeliverResultGroup {
   product_title: string
   spec_name: string | null
@@ -286,6 +349,7 @@ export interface SiteConfig {
   footer_text?: string
   github_url?: string
   custom_css?: string
+  local_test_delivery_enabled?: boolean
 }
 
 export interface SiteConfigKV {

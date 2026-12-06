@@ -21,6 +21,9 @@ public class SiteConfigServiceImpl implements SiteConfigService {
     @org.springframework.beans.factory.annotation.Value("${turnstile.site-key:}")
     private String turnstileSiteKey;
 
+    @org.springframework.beans.factory.annotation.Value("${checkout.local-test-delivery:false}")
+    private boolean localTestDeliveryEnabled;
+
     private static final Set<String> NUMERIC_KEYS = Set.of("points_rate");
 
     private static final List<String> PUBLIC_KEYS = List.of(
@@ -87,6 +90,9 @@ public class SiteConfigServiceImpl implements SiteConfigService {
                 .orElse(false);
         if (turnstileEnabled && turnstileSiteKey != null && !turnstileSiteKey.isBlank()) {
             result.put("turnstile_site_key", turnstileSiteKey);
+        }
+        if (localTestDeliveryEnabled) {
+            result.put("local_test_delivery_enabled", true);
         }
         return result;
     }
