@@ -1,21 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import {
-  LayoutDashboard,
   AppWindow,
   Package,
-  FolderTree,
   KeyRound,
-  ShoppingCart,
-  Users,
-  CreditCard,
-  Settings,
-  ScrollText,
-  ShieldAlert,
-  FileSearch,
-  LogOut,
   ChevronLeft,
   Menu,
   Sun,
@@ -25,43 +15,27 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { cn } from "@/lib/utils"
-import { useTheme, useLocale, useAuth, useColorScheme, useSiteConfig, COLOR_SCHEMES } from "@/lib/context"
+import { useTheme, useLocale, useColorScheme, useSiteConfig, COLOR_SCHEMES } from "@/lib/context"
 import type { TranslationKey } from "@/lib/i18n"
 
-const navItems: { labelKey: TranslationKey; href: string; icon: typeof LayoutDashboard }[] = [
-  { labelKey: "admin.dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+const navItems: { labelKey: TranslationKey; href: string; icon: typeof AppWindow }[] = [
   { labelKey: "admin.packages", href: "/admin/manage", icon: AppWindow },
-  { labelKey: "admin.categories", href: "/admin/categories", icon: FolderTree },
-  { labelKey: "admin.products", href: "/admin/products", icon: Package },
-  { labelKey: "admin.cardKeys", href: "/admin/card-keys", icon: KeyRound },
-  { labelKey: "admin.orders", href: "/admin/orders", icon: ShoppingCart },
-  { labelKey: "admin.users", href: "/admin/users", icon: Users },
-  { labelKey: "admin.payment", href: "/admin/payment-channels", icon: CreditCard },
-  { labelKey: "admin.siteConfig", href: "/admin/site-config", icon: Settings },
-  { labelKey: "admin.risk", href: "/admin/risk", icon: ShieldAlert },
-  { labelKey: "admin.txidReview", href: "/admin/txid-reviews", icon: FileSearch },
-  { labelKey: "admin.logs", href: "/admin/operation-logs", icon: ScrollText },
+  { labelKey: "admin.cardKeys", href: "/admin/products", icon: KeyRound },
 ]
 
 export function AdminSidebar() {
   const pathname = usePathname()
-  const router = useRouter()
   const [collapsed, setCollapsed] = useState(false)
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
 
   const { setTheme, resolvedTheme } = useTheme()
   const { locale, setLocale, t } = useLocale()
-  const { logout } = useAuth()
   const { colorScheme, setColorScheme } = useColorScheme()
   const { config: siteConfig } = useSiteConfig()
 
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark")
   const toggleLocale = () => setLocale(locale === "zh" ? "en" : "zh")
 
-  const handleLogout = () => {
-    logout()
-    router.push("/")
-  }
 
   return (
     <>
@@ -88,7 +62,7 @@ export function AdminSidebar() {
         {/* Logo area */}
         <div className="flex h-16 items-center justify-between border-b border-border px-4">
           {!collapsed && (
-            <a href="/" className="flex items-center gap-2" title={t("admin.backToSite")}>
+            <a href="/download" className="flex items-center gap-2" title={t("admin.backToSite")}>
               {siteConfig?.logo_url ? (
                 <img src={siteConfig.logo_url} alt={siteConfig?.site_name || ""} className="h-6 w-6 rounded object-contain" />
               ) : (
@@ -210,17 +184,6 @@ export function AdminSidebar() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors",
-              collapsed && "justify-center px-2"
-            )}
-          >
-            <LogOut className="h-4.5 w-4.5 shrink-0" />
-            {!collapsed && <span>{t("admin.logout")}</span>}
-          </button>
         </div>
       </aside>
     </>

@@ -353,15 +353,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Fetch cart on mount (if logged in or has session token)
-  useEffect(() => {
-    const hasAuth = localStorage.getItem("auth_token")
-    const hasSession = localStorage.getItem("session_token")
-    if (hasAuth || hasSession) {
-      refreshCart()
-    }
-  }, [refreshCart, user])
-
   const addItem = useCallback(async (data: { product_id: string; spec_id: string | null; quantity: number }) => {
     await withMockFallback(
       () => cartApi.addItem(data),

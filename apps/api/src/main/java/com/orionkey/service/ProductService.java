@@ -1,6 +1,7 @@
 package com.orionkey.service;
 
 import com.orionkey.common.PageResult;
+import com.orionkey.dto.CardKeyConfiguration;
 
 import java.util.Map;
 import java.util.UUID;
@@ -8,6 +9,8 @@ import java.util.UUID;
 public interface ProductService {
 
     PageResult<?> listPublicProducts(UUID categoryId, String keyword, int page, int pageSize);
+
+    PageResult<CardKeyConfiguration> listCardKeyConfigurations(String keyword, int page, int pageSize);
 
     Map<String, Object> getProductDetail(UUID id);
 
@@ -17,7 +20,11 @@ public interface ProductService {
 
     Map<String, Object> createProduct(Map<String, Object> request);
 
+    Map<String, Object> createProduct(Map<String, Object> request, boolean preserveTitle);
+
     void updateProduct(UUID id, Map<String, Object> request);
+
+    void updateProduct(UUID id, Map<String, Object> request, boolean preserveTitle);
 
     void deleteProduct(UUID id);
 

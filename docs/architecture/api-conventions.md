@@ -11,7 +11,7 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 | 购物车与订单 | `/cart`、`/cart/items`、`/orders` 及其查询、支付状态、补单和交付子路由 |
 | 外部回调、上传 | `/payments/webhook/epay`、`/payments/webhook/usdt`、`/upload/image`、`/uploads/**` |
 | 管理 | `/admin/*`，部分运营写入带 `@LogOperation` |
-| 挂机卡密 | [`/admin/card-keys/generate`、`/card-licenses/activate`、`/card-licenses/validate`](card-licenses.md) |
+| 挂机卡密 | `/card-key-configurations`、[`/admin/card-keys/generate`、`/card-licenses/activate`、`/card-licenses/validate`](card-licenses.md) |
 | 扶摇安装包 | 见下方「扶摇安装包」。安装包文件放在上传目录的 `packages` 子目录，表结构见 [部署 SQL](../../deploy/migrations/20261206_client_packages.sql) |
 
 ## 扶摇安装包
@@ -21,7 +21,7 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 | 页面 | 方法与路径 | 说明 |
 | --- | --- | --- |
 | 管理端上传 | `POST /api/admin/add-packegs` | 需要管理员 JWT。multipart 必填 `name`、`platform`、`file`、`version_name`、`version_code`、`status`，选填 `changelog`、`force_update`、`min_os`、`internal_note`。兼容旧路径 `POST /api/admin/client-packages`。 |
-| 管理端编辑 | `POST /api/admin/client-packages/{id}` | 同上传字段，省略 `file` 可保留原文件。需要管理员 JWT。 |
+| 管理端编辑 | `POST /api/admin/client-packages/{id}` | 同上传字段，省略 `file` 可保留原文件，省略 `internal_note` 可保留原备注，传空字符串可清除备注。需要管理员 JWT。 |
 | 测试包下载 | `GET /api/admin/client-packages/{id}/file` | 需要管理员 JWT，后台测试版使用此路径。 |
 | 管理端列表 | `GET /api/admin/client-packages?platform=IOS&q=120&page=1&page_size=10` | 需要管理员 JWT。按平台筛选，按名称、版本号或版本 Code 搜索。返回 `list`、`pagination` 和各平台 `counts`。列表项含 `id`、`name`、`platform`、`version_name`、`version_code`、`file_size`、`changelog`、`status`、`updated_at`、`download_path`。 |
 | 已发布版本历史 | `GET /api/client-packages/releases?page=1&page_size=50` | 保留给已有客户端，只返回已发布版本。 |
@@ -36,6 +36,8 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 请求按路由使用 JSON、查询参数或 multipart。浏览器客户端按上下文发送 JWT、`X-Session-Token`、`X-Device-Id`、`X-Turnstile-Token`。购物车会话可能通过响应头返回。下单幂等键使用 JSON 字段 `idempotency_key`。新增或改动接口时检查服务端身份、访客会话和资源授权，维持现有方法和键名。
 
 例如，[`GET /api/products`](../../apps/api/src/main/java/com/orionkey/controller/ProductController.java) 接收可选的 `category_id` 和 `keyword`，默认 `page=1`、`page_size=20`。`POST /api/auth/login` 校验登录 DTO，返回包含 `token` 和 `user` 的 `data`。浏览器和服务端客户端各自实现公开商品查询，修改请求参数时应核对两处。
+
+公开的 `GET /api/card-key-configurations` 按可选的 `keyword` 搜索「挂机卡密」分类中的配置名称，接收 `page` 和 `page_size`，返回 `id`、`title`、`description`、`card_license_type` 及分页信息。访客卡密管理使用该路由族下的专用接口，服务端校验「挂机卡密」分类及配置与卡密的关联。原 `/api/admin/card-keys/*` 继续要求管理员 JWT。
 
 ## 免支付发卡测试
 

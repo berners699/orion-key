@@ -50,6 +50,10 @@ public interface CardKeyRepository extends JpaRepository<CardKey, UUID> {
     @Query("select card from CardKey card where card.id = :id")
     Optional<CardKey> findByIdForUpdate(@Param("id") UUID id);
 
+    @Modifying
+    @Query(value = "DELETE FROM card_license_activations WHERE card_key_id = :id", nativeQuery = true)
+    void deleteLicenseActivations(@Param("id") UUID id);
+
     boolean existsByContentAndProductId(String content, UUID productId);
 
     @Query("SELECT CASE WHEN COUNT(ck) > 0 THEN true ELSE false END FROM CardKey ck " +
@@ -68,7 +72,7 @@ public interface CardKeyRepository extends JpaRepository<CardKey, UUID> {
 
     @Query("SELECT ck FROM CardKey ck WHERE ck.productId = :productId " +
             "AND ((:specId IS NULL AND ck.specId IS NULL) OR ck.specId = :specId) " +
-            "ORDER BY ck.createdAt DESC")
+            "ORDER BY ck.createdAt DESC, ck.id DESC")
     Page<CardKey> findByProductIdAndOptionalSpecId(@Param("productId") UUID productId,
                                                     @Param("specId") UUID specId,
                                                     Pageable pageable);

@@ -1,13 +1,11 @@
-import React from "react"
-import { getSiteConfig } from "@/services/api-server"
-import { StoreShell } from "./store-shell"
+import type { ReactNode } from "react"
+import { SiteTabs } from "@/components/layout/site-tabs"
 
-export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const config = await getSiteConfig().catch(() => null)
-
+export default function StoreLayout({ children }: { children: ReactNode }) {
   return (
-    <StoreShell siteName={config?.site_name || ""}>
+    <main className="mx-auto max-w-7xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
+      <SiteTabs />
       {children}
-    </StoreShell>
+    </main>
   )
 }

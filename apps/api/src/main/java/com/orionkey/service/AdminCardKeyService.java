@@ -16,6 +16,8 @@ public interface AdminCardKeyService {
 
     void invalidateCardKey(UUID id);
 
+    void deleteCardKey(UUID id);
+
     int batchInvalidateCardKeys(UUID productId, UUID specId);
 
     List<?> getCardKeysByOrder(UUID orderId);

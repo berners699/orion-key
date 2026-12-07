@@ -128,6 +128,13 @@ export interface WholesaleRule {
 
 export type CardLicenseType = "T01" | "D01" | "W07" | "M30" | "Q90" | "Y365" | "PER" | "CNT"
 
+export interface CardKeyConfiguration {
+  id: string
+  title: string
+  description?: string | null
+  card_license_type?: CardLicenseType | null
+}
+
 export interface GeneratedCardLicense {
   id: string
   card_key: string
@@ -448,6 +455,13 @@ export interface CardKeyStockSummary {
 export interface CardKeyListItem {
   id: string
   content: string
+  card_type?: CardLicenseType
+  duration_minutes?: number
+  max_activations?: number
+  activation_count?: number
+  first_activated_at?: string
+  expires_at?: string
+  display_status: 'ISSUED' | 'INVALID' | 'INACTIVE'
   status: 'AVAILABLE' | 'LOCKED' | 'SOLD' | 'INVALID'
   order_id: string | null
   created_at: string

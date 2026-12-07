@@ -49,6 +49,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -128,6 +129,107 @@ class CardLicenseIntegrationTests {
     }
 
     @Test
+    void guestCanSearchCardConfigurationsWithoutSeeingPrivateProductData() throws Exception {
+        var otherCategory = new ProductCategory();
+        otherCategory.setName("其他测试分类");
+        var otherCategoryId = categories.saveAndFlush(otherCategory).getId();
+        var first = configuration("列表测试 周卡", categoryId, 10, 0);
+        var second = configuration("列表测试 月卡", categoryId, 11, 0);
+        configuration("列表测试 已删除", categoryId, 0, 1);
+        configuration("列表测试 其他分类", otherCategoryId, 0, 0);
+
+        var endpoint = "/api/card-key-configurations";
+        var firstPage = mvc.perform(get(endpoint).contextPath("/api")
+                        .param("keyword", " 列表测试 ").param("page_size", "1"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var data = json.readTree(firstPage.getContentAsByteArray()).path("data");
+        assertThat(data.at("/pagination/total").asInt()).isEqualTo(2);
+        assertThat(data.path("list")).hasSize(1);
+        assertThat(data.at("/list/0")).isEqualTo(json.valueToTree(Map.of(
+                "id", first.getId(), "title", first.getTitle(), "description", "公开简介", "card_license_type", "W07")));
+
+        var nextPage = mvc.perform(get(endpoint).contextPath("/api").param("keyword", "列表测试")
+                        .param("page", "2").param("page_size", "1"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(json.readTree(nextPage.getContentAsByteArray()).at("/data/list/0/id").asText())
+                .isEqualTo(second.getId().toString());
+    }
+
+    @Test
+    void guestCannotCreateEditOrGenerateCardKeys() throws Exception {
+        UUID id = createProduct("W07").getId();
+        mvc.perform(post("/api/admin/products").contextPath("/api")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/admin/products/{id}", id).contextPath("/api")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/admin/card-keys/generate").contextPath("/api")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void guestManagesOnlyCardConfigurationsThroughTheDedicatedRoutes() throws Exception {
+        String endpoint = "/api/card-key-configurations";
+        byte[] configuration = json.writeValueAsBytes(Map.of("card_license_type", "D01", "description", "免登录测试", "title", "  自定义天卡  "));
+        mvc.perform(post(endpoint).contextPath("/api").contentType("application/json").content(configuration))
+                .andExpect(status().isOk());
+        var response = mvc.perform(get(endpoint).contextPath("/api").param("keyword", "自定义天卡"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var configurations = json.readTree(response.getContentAsByteArray()).path("data").path("list");
+        String productId = null;
+        for (var item : configurations) {
+            if ("免登录测试".equals(item.path("description").asText())) {
+                assertThat(item.path("title").asText()).isEqualTo("自定义天卡");
+                productId = item.path("id").asText();
+                break;
+            }
+        }
+        assertThat(productId).isNotNull();
+        String productPath = endpoint + "/" + productId;
+        mvc.perform(put(productPath).contextPath("/api").contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("card_license_type", "D01", "title", "改名后的天卡"))))
+                .andExpect(status().isOk());
+        assertThat(products.findById(UUID.fromString(productId)).orElseThrow().getTitle()).isEqualTo("改名后的天卡");
+        mvc.perform(get(productPath + "/specs").contextPath("/api")).andExpect(status().isOk());
+        var generated = mvc.perform(post(productPath + "/keys").contextPath("/api").contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("card_type", "D01", "quantity", 1))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var card = json.readTree(generated.getContentAsByteArray()).at("/data/0");
+        assertThat(card.path("status").asText()).isEqualTo("SOLD");
+        String cardId = card.path("id").asText();
+
+        var other = new ProductCategory();
+        other.setName("其他分类权限测试");
+        var unrelated = configuration("其他商品", categories.saveAndFlush(other).getId(), 0, 0);
+        String otherPath = endpoint + "/" + unrelated.getId();
+        mvc.perform(put(otherPath).contextPath("/api").contentType("application/json").content(configuration))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(otherPath + "/keys").contextPath("/api")).andExpect(status().isNotFound());
+        mvc.perform(delete(endpoint + "/" + createProduct("W07").getId() + "/keys/" + cardId).contextPath("/api"))
+                .andExpect(status().isNotFound());
+
+        var history = mvc.perform(get(productPath + "/keys").contextPath("/api"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(history.getHeader("Cache-Control")).contains("no-store");
+        assertThat(json.readTree(history.getContentAsByteArray()).at("/data/list/0/content"))
+                .isEqualTo(card.path("card_key"));
+        mvc.perform(post(productPath + "/keys/" + cardId + "/invalidate").contextPath("/api"))
+                .andExpect(status().isOk());
+        mvc.perform(delete(productPath + "/keys/" + cardId).contextPath("/api")).andExpect(status().isOk());
+        assertThat(cards.findById(UUID.fromString(cardId))).isEmpty();
+    }
+
+    private Product configuration(String title, UUID category, int sortOrder, int deleted) {
+        var product = new Product();
+        product.setTitle(title);
+        product.setDescription("公开简介");
+        product.setDetailMd("仅供后台查看的内容");
+        product.setCategoryId(category);
+        product.setBasePrice(BigDecimal.ONE);
+        product.setCardLicenseType(CardLicenseType.W07);
+        product.setEnabled(false);
+        product.setIsDeleted(deleted);
+        product.setSortOrder(sortOrder);
+        return products.saveAndFlush(product);
+    }
+
+    @Test
     void legacyDayCardGeneratesDirectlyWithDefaults() throws Exception {
         var product = new Product();
         product.setTitle("日卡");
@@ -144,6 +246,35 @@ class CardLicenseIntegrationTests {
         assertThat(cards.get(0).get("duration_minutes").asInt()).isEqualTo(1440);
         assertThat(cards.get(0).get("max_activations").asInt()).isEqualTo(1);
         assertThat(products.findById(product.getId()).orElseThrow().getCardLicenseType()).isEqualTo(CardLicenseType.D01);
+    }
+
+    @Test
+    void directlyIssuedCardActivatesWithoutAnOrder() throws Exception {
+        Product product = createProduct("D01");
+        byte[] response = mvc.perform(adminRequest("/admin/card-keys/generate").contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("product_id", product.getId(), "issue_immediately", true, "unlimited_activations", true))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var issued = json.readTree(response).path("data").get(0);
+        assertThat(issued.get("status").asText()).isEqualTo("SOLD");
+        var card = cards.findById(UUID.fromString(issued.get("id").asText())).orElseThrow();
+        assertThat(card.getOrderId()).isNull();
+        var activation = UUID.randomUUID();
+        var result = call("activate", issued.get("card_key").asText(), activation);
+        assertThat(result.path("valid").asBoolean()).isTrue();
+        assertThat(result.path("activation_count").asInt()).isEqualTo(1);
+        assertThat(call("validate", issued.get("card_key").asText(), activation).path("valid").asBoolean()).isTrue();
+        var historyPath = "/api/admin/card-keys/list";
+        mvc.perform(get(historyPath).contextPath("/api").param("product_id", product.getId().toString()))
+                .andExpect(status().isUnauthorized());
+        var historyResponse = mvc.perform(get(historyPath).contextPath("/api")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("product_id", product.getId().toString()))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(historyResponse.getHeader("Cache-Control")).contains("no-store");
+        var history = json.readTree(historyResponse.getContentAsByteArray()).at("/data/list/0");
+        assertThat(history.path("content").asText()).isEqualTo(issued.get("card_key").asText());
+        assertThat(history.path("activation_count").asInt()).isEqualTo(1);
+        assertThat(history.path("expires_at").isTextual()).isTrue();
     }
 
     @Test
@@ -170,6 +301,13 @@ class CardLicenseIntegrationTests {
         UUID firstId = UUID.randomUUID();
         UUID secondId = UUID.randomUUID();
         assertThat(call("activate", code, firstId).get("status").asText()).isEqualTo("IN_STOCK");
+        var locked = cards.findById(UUID.fromString(card.get("id").asText())).orElseThrow();
+        locked.setStatus(CardKeyStatus.LOCKED);
+        cards.saveAndFlush(locked);
+        assertThat(call("validate", code, firstId).get("status").asText()).isEqualTo("LOCKED");
+        assertThat(call("activate", code, firstId).get("valid").asBoolean()).isFalse();
+        locked.setStatus(CardKeyStatus.AVAILABLE);
+        cards.saveAndFlush(locked);
         deliver(card);
 
         var first = call("activate", code, firstId);
@@ -182,7 +320,7 @@ class CardLicenseIntegrationTests {
         assertThat(second.get("activation_count").asInt()).isEqualTo(2);
         assertThat(Instant.parse(second.get("expires_at").asText())).isEqualTo(expiry);
         assertThat(call("activate", code, UUID.randomUUID()).get("status").asText()).isEqualTo("LIMIT_REACHED");
-        assertThat(call("validate", code, firstId).get("valid").asBoolean()).isTrue();
+        assertThat(call("validate", code, firstId).get("status").asText()).isEqualTo("LIMIT_REACHED");
     }
 
     @Test
@@ -308,6 +446,30 @@ class CardLicenseIntegrationTests {
         assertThat(activated.get("valid").asBoolean()).isTrue();
         assertThat(Instant.parse(activated.get("expires_at").asText()))
                 .isEqualTo(Instant.parse(activated.get("first_activated_at").asText()).plusSeconds(7776000));
+    }
+
+    @Test
+    void adminCanInvalidateAndPermanentlyDeleteAnActivatedOrderCard() throws Exception {
+        var generated = generate(createProduct("CNT"), "CNT", 1, 1, false, null).get(0);
+        var id = UUID.fromString(generated.path("id").asText());
+        var card = cards.findById(id).orElseThrow();
+        card.setOrderId(UUID.randomUUID());
+        card.setStatus(CardKeyStatus.SOLD);
+        cards.saveAndFlush(card);
+        var code = generated.path("card_key").asText();
+        var activationId = UUID.randomUUID();
+        assertThat(call("activate", code, activationId).path("valid").asBoolean()).isTrue();
+        assertThat(call("validate", code, activationId).path("status").asText()).isEqualTo("LIMIT_REACHED");
+
+        mvc.perform(adminRequest("/admin/card-keys/" + id + "/invalidate")).andExpect(status().isOk());
+        assertThat(call("validate", code, activationId).path("status").asText()).isEqualTo("INVALID");
+        mvc.perform(delete("/api/admin/card-keys/{id}", id).contextPath("/api"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/admin/card-keys/{id}", id).contextPath("/api")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        assertThat(cards.findById(id)).isEmpty();
+        assertThat(call("validate", code, activationId).path("status").asText()).isEqualTo("NOT_FOUND");
     }
 
     @Test

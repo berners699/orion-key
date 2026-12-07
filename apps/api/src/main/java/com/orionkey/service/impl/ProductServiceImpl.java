@@ -3,7 +3,9 @@ package com.orionkey.service.impl;
 import com.orionkey.common.PageResult;
 import com.orionkey.constant.CardKeyStatus;
 import com.orionkey.constant.ErrorCode;
+import com.orionkey.dto.CardKeyConfiguration;
 import com.orionkey.entity.Product;
+import com.orionkey.entity.ProductCategory;
 import com.orionkey.entity.ProductSpec;
 import com.orionkey.entity.WholesaleRule;
 import com.orionkey.exception.BusinessException;
@@ -50,6 +52,25 @@ public class ProductServiceImpl implements ProductService {
         }
         var list = productPage.getContent().stream().map(this::toProductCard).toList();
         return PageResult.of(productPage, list);
+    }
+
+    @Override
+    public PageResult<CardKeyConfiguration> listCardKeyConfigurations(String keyword, int page, int pageSize) {
+        pageSize = Math.clamp(pageSize, 1, 100);
+        page = Math.clamp(page, 1, Integer.MAX_VALUE / pageSize);
+        var categoryId = categoryRepository.findFirstByNameAndIsDeletedOrderBySortOrderAscIdAsc(CardLicenseType.CATEGORY_NAME, 0)
+                .map(ProductCategory::getId);
+        if (categoryId.isEmpty()) return PageResult.of(List.of(), page, pageSize, 0);
+
+        var pageable = PageRequest.of(page - 1, pageSize, Sort.by("sortOrder", "createdAt", "id"));
+        var products = keyword == null || keyword.isBlank()
+                ? productRepository.findAdminProducts(categoryId.get(), null, pageable)
+                : productRepository.findAdminProductsByKeyword(categoryId.get(),
+                        "%" + keyword.strip().toLowerCase(Locale.ROOT) + "%", null, pageable);
+        var list = products.getContent().stream()
+                .map(p -> new CardKeyConfiguration(p.getId(), p.getTitle(), p.getDescription(), p.getCardLicenseType()))
+                .toList();
+        return PageResult.of(products, list);
     }
 
     @Override
@@ -106,6 +127,12 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public Map<String, Object> createProduct(Map<String, Object> req) {
+        return createProduct(req, false);
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> createProduct(Map<String, Object> req, boolean preserveTitle) {
         Product product = new Product();
         product.setTitle((String) req.get("title"));
         product.setDescription((String) req.get("description"));
@@ -122,7 +149,7 @@ public class ProductServiceImpl implements ProductService {
         if (req.containsKey("initial_sales")) product.setInitialSales(((Number) req.get("initial_sales")).intValue());
         if (req.containsKey("sort_order")) product.setSortOrder(((Number) req.get("sort_order")).intValue());
         applyCardLicenseType(product, req);
-        if (product.getCardLicenseType() != null) {
+        if (!preserveTitle && product.getCardLicenseType() != null) {
             product.setTitle(product.getCardLicenseType().productTitle());
         }
         productRepository.save(product);
@@ -134,6 +161,12 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void updateProduct(UUID id, Map<String, Object> req) {
+        updateProduct(id, req, false);
+    }
+
+    @Override
+    @Transactional
+    public void updateProduct(UUID id, Map<String, Object> req, boolean preserveTitle) {
         licenseStockLock.lock();
         Product product = productRepository.findById(id)
                 .filter(p -> p.getIsDeleted() == 0)
@@ -154,7 +187,7 @@ public class ProductServiceImpl implements ProductService {
             product.setCategoryId(categoryId);
         }
         applyCardLicenseType(product, req);
-        if (product.getCardLicenseType() != null && (req.containsKey("title") || req.containsKey("card_license_type"))) {
+        if (!preserveTitle && product.getCardLicenseType() != null && (req.containsKey("title") || req.containsKey("card_license_type"))) {
             product.setTitle(product.getCardLicenseType().productTitle());
         }
         if (previousLicenseType != null && previousLicenseType != product.getCardLicenseType()

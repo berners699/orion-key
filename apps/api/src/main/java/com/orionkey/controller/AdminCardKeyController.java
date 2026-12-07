@@ -39,12 +39,13 @@ public class AdminCardKeyController {
     }
 
     @GetMapping("/list")
-    public ApiResponse<?> listCardKeys(
+    public ResponseEntity<ApiResponse<?>> listCardKeys(
             @RequestParam("product_id") UUID productId,
             @RequestParam(value = "spec_id", required = false) UUID specId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(value = "page_size", defaultValue = "20") int pageSize) {
-        return ApiResponse.success(adminCardKeyService.listCardKeys(productId, specId, page, pageSize));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(adminCardKeyService.listCardKeys(productId, specId, page, pageSize)));
     }
 
     @GetMapping("/stock")
@@ -82,6 +83,13 @@ public class AdminCardKeyController {
             @RequestParam(value = "spec_id", required = false) UUID specId) {
         int count = adminCardKeyService.batchInvalidateCardKeys(productId, specId);
         return ApiResponse.success(Map.of("invalidated_count", count));
+    }
+
+    @LogOperation(action = "cardkey.delete", targetType = "CARD_KEY", targetId = "#id", detail = "'永久删除卡密'")
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteCardKey(@PathVariable UUID id) {
+        adminCardKeyService.deleteCardKey(id);
+        return ApiResponse.success();
     }
 
     @GetMapping("/by-order/{orderId}")

@@ -24,6 +24,7 @@ import type {
   CardKeyStockSummary,
   CardKeyListItem,
   CardImportBatch,
+  CardKeyConfiguration,
   CardLicenseType,
   GeneratedCardLicense,
   OrderCardKey,
@@ -91,11 +92,7 @@ function handleUnauthorized() {
   localStorage.removeItem("userProfile")
   const currentPath = window.location.pathname
   // 已经在登录页则不再跳转
-  if (currentPath === "/login") {
-    redirecting = false
-    return
-  }
-  window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`
+  window.location.href = currentPath === "/card-keys" ? currentPath : "/manage"
 }
 
 // ============================================================
@@ -338,6 +335,27 @@ export const productApi = {
     request<Category[]>("/categories"),
 }
 
+export const cardKeyConfigurationApi = {
+  getList: (params: { keyword: string; page: number; page_size: number }, signal: AbortSignal) =>
+    request<PaginatedData<CardKeyConfiguration>>(`/card-key-configurations?${buildQuery(params)}`, { signal }),
+  create: (data: { title: string; description: string; card_license_type: CardLicenseType }) =>
+    request<null>("/card-key-configurations", { method: "POST", body: JSON.stringify(data) }),
+  update: (id: string, data: { title: string; description: string; card_license_type: CardLicenseType }) =>
+    request<null>(`/card-key-configurations/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  specs: (id: string) =>
+    request<Pick<ProductSpec, "id" | "name">[]>(`/card-key-configurations/${id}/specs`),
+  getKeys: (id: string, params: { spec_id: string | null; page: number; page_size: number }) =>
+    request<PaginatedData<CardKeyListItem>>(`/card-key-configurations/${id}/keys?${buildQuery(params)}`),
+  generate: (id: string, data: {
+    spec_id: string | null; card_type: CardLicenseType; trial_minutes?: number; max_activations?: number; quantity: number
+  }) =>
+    request<GeneratedCardLicense[]>(`/card-key-configurations/${id}/keys`, { method: "POST", body: JSON.stringify(data) }),
+  invalidate: (id: string, cardId: string) =>
+    request<null>(`/card-key-configurations/${id}/keys/${cardId}/invalidate`, { method: "POST" }),
+  delete: (id: string, cardId: string) =>
+    request<null>(`/card-key-configurations/${id}/keys/${cardId}`, { method: "DELETE" }),
+}
+
 // ============================================================
 // Cart
 // ============================================================
@@ -499,6 +517,7 @@ export const adminCategoryApi = {
 export const adminCardKeyApi = {
   generate: (data: {
     product_id: string; spec_id: string | null; card_type: CardLicenseType;
+    issue_immediately?: boolean;
     trial_minutes?: number; max_activations?: number; unlimited_activations: boolean; quantity: number
   }) =>
     request<GeneratedCardLicense[]>("/admin/card-keys/generate", {
@@ -520,6 +539,8 @@ export const adminCardKeyApi = {
   },
   invalidate: (id: string) =>
     request<null>(`/admin/card-keys/${id}/invalidate`, { method: "POST" }),
+  delete: (id: string) =>
+    request<null>(`/admin/card-keys/${id}`, { method: "DELETE" }),
   batchInvalidate: (params: { product_id: string; spec_id?: string | null }) => {
     const qs = buildQuery(params)
     return request<{ invalidated_count: number }>(`/admin/card-keys/batch-invalidate?${qs}`, { method: "POST" })

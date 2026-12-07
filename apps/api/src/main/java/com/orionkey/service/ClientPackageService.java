@@ -114,7 +114,8 @@ public class ClientPackageService {
                                                 String changelog, String status, boolean forceUpdate, String minOs,
                                                 String internalNote, MultipartFile file) {
         ClientPackage item = new ClientPackage();
-        apply(item, name, platform, versionName, versionCode, changelog, status, forceUpdate, minOs, internalNote);
+        apply(item, name, platform, versionName, versionCode, changelog, status, forceUpdate, minOs);
+        item.setInternalNote(limit(internalNote, 2000));
         store(item, file, null);
         return ClientPackageViews.admin(packages.save(item));
     }
@@ -125,7 +126,8 @@ public class ClientPackageService {
                                                 String internalNote, MultipartFile file) {
         ClientPackage item = packages.findByIdForUpdate(id).orElseThrow(ClientPackageService::missingPackage);
         String previous = item.getStoredFilename();
-        apply(item, name, platform, versionName, versionCode, changelog, status, forceUpdate, minOs, internalNote);
+        apply(item, name, platform, versionName, versionCode, changelog, status, forceUpdate, minOs);
+        if (internalNote != null) item.setInternalNote(limit(internalNote, 2000));
         if (file != null) {
             store(item, file, previous);
         } else {
@@ -187,7 +189,7 @@ public class ClientPackageService {
     }
 
     private void apply(ClientPackage item, String name, String platform, String versionName, Integer versionCode,
-                        String changelog, String status, boolean forceUpdate, String minOs, String internalNote) {
+                        String changelog, String status, boolean forceUpdate, String minOs) {
         String cleanName = required(name, "请填写脚本名称", 80);
         String cleanVersion = required(versionName, "请填写版本号", 32);
         if (!VERSION_NAME.matcher(cleanVersion).matches()) {
@@ -204,7 +206,6 @@ public class ClientPackageService {
         item.setStatus(parseStatus(status));
         item.setForceUpdate(forceUpdate);
         item.setMinOs(limit(minOs, 80));
-        item.setInternalNote(limit(internalNote, 2000));
     }
 
     private void store(ClientPackage item, MultipartFile file, String previous) {

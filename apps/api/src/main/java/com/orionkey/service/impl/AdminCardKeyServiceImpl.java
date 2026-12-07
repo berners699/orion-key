@@ -8,6 +8,7 @@ import com.orionkey.entity.CardKey;
 import com.orionkey.entity.OrderItem;
 import com.orionkey.entity.Product;
 import com.orionkey.exception.BusinessException;
+import com.orionkey.license.CardLicenseAuthorization;
 import com.orionkey.license.CardLicenseSecret;
 import com.orionkey.license.CardLicenseStockLock;
 import com.orionkey.repository.*;
@@ -19,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 
 @Slf4j
@@ -176,11 +178,17 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
     public void invalidateCardKey(UUID id) {
         CardKey key = cardKeyRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "卡密不存在"));
-        if (key.getStatus() == CardKeyStatus.SOLD) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "已售出的卡密不可作废");
-        }
         key.setStatus(CardKeyStatus.INVALID);
         cardKeyRepository.save(key);
+    }
+
+    @Override
+    @Transactional
+    public void deleteCardKey(UUID id) {
+        CardKey key = cardKeyRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "卡密不存在"));
+        cardKeyRepository.deleteLicenseActivations(id);
+        cardKeyRepository.delete(key);
     }
 
     @Override
@@ -215,17 +223,35 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
     public PageResult<?> listCardKeys(UUID productId, UUID specId, int page, int pageSize) {
         var pageable = PageRequest.of(page - 1, pageSize);
         var keyPage = cardKeyRepository.findByProductIdAndOptionalSpecId(productId, specId, pageable);
+        Instant now = Instant.now();
         var list = keyPage.getContent().stream().map(k -> {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("id", k.getId());
             map.put("content", cardLicenseSecret.reveal(k));
             map.put("status", k.getStatus().name());
+            map.put("display_status", displayStatus(k, now));
+            map.put("card_type", k.getLicenseType());
+            map.put("duration_minutes", k.getLicenseDurationMinutes());
+            map.put("max_activations", k.getLicenseMaxActivations());
+            map.put("activation_count", k.getLicenseActivationCount());
+            map.put("first_activated_at", k.getLicenseFirstActivatedAt());
+            map.put("expires_at", k.getLicenseExpiresAt());
             map.put("order_id", k.getOrderId());
             map.put("created_at", k.getCreatedAt());
             map.put("sold_at", k.getSoldAt());
             return map;
         }).toList();
         return PageResult.of(keyPage, list);
+    }
+
+    private String displayStatus(CardKey card, Instant now) {
+        if (card.getStatus() == CardKeyStatus.INVALID) return "INVALID";
+        if (card.getStatus() == CardKeyStatus.SOLD
+                && !CardLicenseAuthorization.isExpired(card, now)
+                && !CardLicenseAuthorization.isExhausted(card)) {
+            return "ISSUED";
+        }
+        return "INACTIVE";
     }
 
     private Map<String, Object> buildStockEntry(UUID productId, String productTitle, UUID specId, String specName) {

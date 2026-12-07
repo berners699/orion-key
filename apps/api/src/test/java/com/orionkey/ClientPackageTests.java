@@ -194,6 +194,7 @@ class ClientPackageTests {
                         .param("version_code", "120")
                         .param("changelog", "修复挂起")
                         .param("status", "PUBLISHED")
+                        .param("internal_note", "仅管理员可见的备注")
                         .param("force_update", "false"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -206,6 +207,7 @@ class ClientPackageTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.product_name").value("扶摇挂机助手"))
                 .andExpect(jsonPath("$.data.platforms[?(@.platform == 'WINDOWS')].available").value(hasItem(true)))
+                .andExpect(jsonPath("$.data.platforms[?(@.platform == 'WINDOWS')].internal_note").isEmpty())
                 .andExpect(jsonPath("$.data.platforms[?(@.platform == 'ANDROID')].available").value(hasItem(false)));
 
         mvc.perform(api(get("/api/client-packages/" + id + "/download")))
@@ -220,7 +222,8 @@ class ClientPackageTests {
                         .param("version_code", "120")
                         .param("status", "OFFLINE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("OFFLINE"));
+                .andExpect(jsonPath("$.data.status").value("OFFLINE"))
+                .andExpect(jsonPath("$.data.internal_note").value("仅管理员可见的备注"));
 
         mvc.perform(api(get("/api/client-packages/" + id + "/download")))
                 .andExpect(status().isNotFound());

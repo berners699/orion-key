@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,8 @@ public class CardLicenseGenerator {
 
     public record Request(@NotNull UUID productId, UUID specId, CardLicenseType cardType,
                           @Positive Integer trialMinutes, @Positive Integer maxActivations,
-                          boolean unlimitedActivations, @Min(1) @Max(500) Integer quantity) {}
+                          boolean unlimitedActivations, @Min(1) @Max(500) Integer quantity,
+                          boolean issueImmediately) {}
 
     public record Generated(UUID id, String cardKey, CardLicenseType cardType, Integer durationMinutes,
                             Integer maxActivations, long activationCount, Instant createdAt,
@@ -63,6 +65,9 @@ public class CardLicenseGenerator {
         }
 
         Integer duration = type.durationMinutes(request.trialMinutes());
+        if (type == CardLicenseType.CNT && (request.maxActivations() == null || request.unlimitedActivations())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "次数卡必须设置最大激活次数");
+        }
         Integer limit = request.unlimitedActivations() ? null : defaultOne(request.maxActivations());
         int quantity = defaultOne(request.quantity());
         List<Generated> result = new ArrayList<>(quantity);
@@ -109,6 +114,11 @@ public class CardLicenseGenerator {
             card.setLicenseDurationMinutes(duration);
             card.setLicenseMaxActivations(limit);
             card.setLicenseActivationCount(0L);
+            // 直接发放沿用已发放的存储状态，激活从客户端首次成功使用开始计算。
+            if (request.issueImmediately()) {
+                card.setStatus(CardKeyStatus.SOLD);
+                card.setSoldAt(LocalDateTime.now());
+            }
             cards.saveAndFlush(card);
             Instant createdAt = card.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant();
             return new Generated(card.getId(), code, type, duration, limit, 0, createdAt,

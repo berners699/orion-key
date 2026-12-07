@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Check, Download } from "lucide-react"
 import { clientPackageApi } from "@/services/api"
 import type { ClientPackagePublic } from "@/types"
-import { CLIENT_PLATFORMS, detectPlatform, formatFileSize, PLATFORM_META } from "@/lib/client-packages"
+import { CLIENT_PLATFORMS, formatFileSize, PLATFORM_META } from "@/lib/client-packages"
 import { PlatformArt } from "./platform-art"
 import { PlatformIcon } from "./platform-icon"
 
@@ -30,9 +30,6 @@ export function DownloadHome() {
 
   const byPlatform = new Map((items ?? []).map(item => [item.platform, item]))
   const loading = !items && !error
-  const preferred = detectPlatform()
-  const preferredPackage = preferred ? byPlatform.get(preferred) : undefined
-  const preferredDownload = preferredPackage?.available ? preferredPackage.download_path : undefined
 
   return (
     <>
@@ -44,9 +41,6 @@ export function DownloadHome() {
             <li className="flex items-center gap-2"><Check className="size-4 text-emerald-600" />Windows、Android、macOS 和 iOS</li>
             <li className="flex items-center gap-2"><Check className="size-4 text-emerald-600" />支持卡密授权登录</li>
           </ul>
-          <a href={preferredDownload || "#download-versions"} download={preferredDownload ? "" : undefined} className="mt-6 hidden w-fit items-center gap-2 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 md:inline-flex">
-            <Download className="size-4" />立即下载
-          </a>
         </div>
         <PlatformArt />
       </section>

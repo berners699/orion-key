@@ -51,6 +51,10 @@ public class SecurityConfig {
                         // Public endpoints
                         .requestMatchers("/auth/captcha", "/auth/register", "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/products/**", "/categories", "/site/config", "/payment-channels", "/currencies").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/card-key-configurations", "/card-key-configurations/*/specs", "/card-key-configurations/*/keys").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/card-key-configurations", "/card-key-configurations/*/keys", "/card-key-configurations/*/keys/*/invalidate").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/card-key-configurations/*").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/card-key-configurations/*/keys/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/client-packages/latest", "/client-packages/releases", "/client-packages/*/download").permitAll()
                         .requestMatchers(HttpMethod.POST, "/card-licenses/activate", "/card-licenses/validate").permitAll()
                         .requestMatchers("/orders/query", "/orders/deliver").permitAll()
