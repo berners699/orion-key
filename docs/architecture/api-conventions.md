@@ -27,7 +27,7 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 | 已发布版本历史 | `GET /api/client-packages/releases?page=1&page_size=50` | 保留给已有客户端，只返回已发布版本。 |
 | 下载页 | `GET /api/client-packages/latest` | 访客可访问。固定返回四个平台，每项含 `available`、`version_name`、`file_size`、`changelog`、`download_path`。没有已发布版本时 `available` 为 `false`。 |
 
-已发布安装包的文件下载地址是 `GET /api/client-packages/{id}/download`。测试中和已下线返回 404。匿名用户只能通过业务接口下载已发布文件。后台上传允许单文件最大 200 MiB。
+已发布安装包的文件下载地址是 `GET /api/client-packages/{id}/download`。测试中和已下线返回 404。匿名用户只能通过业务接口下载已发布文件。后台上传允许单文件最大 200 MiB。 上传新版本和替换安装包的 POST 由 Next.js 路由逐块转发 multipart 请求给 API。文件大小限制由 Spring 校验，保存接口继续校验管理员身份。
 
 脚本管理的文件选择框可直接选择四个平台的安装包：Windows `.exe` / `.zip`、Android `.apk`、macOS `.dmg` / `.zip`、iOS `.ipa`。能唯一识别平台的后缀会自动切换平台；`.zip` 需确认是 Windows 还是 macOS。服务端仍按提交的平台校验文件后缀，不区分大小写。
 
