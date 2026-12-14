@@ -322,7 +322,9 @@ class ClientPackageTests {
             "ANDROID, android.APK",
             "MACOS, mac.dmg",
             "MACOS, mac.zip",
-            "IOS, ios.ipa"
+            "IOS, ios.ipa",
+            "IOS, profile.mobileconfig",
+            "IOS, profile.MOBILECONFIG"
     })
     @WithMockUser(roles = "ADMIN")
     void acceptsSupportedFormatsFromManagePage(String platform, String filename) throws Exception {

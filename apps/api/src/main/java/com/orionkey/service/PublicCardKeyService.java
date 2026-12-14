@@ -53,6 +53,16 @@ public class PublicCardKeyService {
         productService.updateProduct(id, configuration(type, description, title), true);
     }
 
+    @Transactional
+    public void deleteConfiguration(UUID id) {
+        stockLock.lock();
+        requireProduct(id);
+        if (cards.existsByProductId(id)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该配置仍有卡密记录，无法删除", HttpStatus.CONFLICT);
+        }
+        productService.deleteProduct(id);
+    }
+
     public List<Spec> listSpecs(UUID id) {
         if (!requireProduct(id).isSpecEnabled()) return List.of();
         return specs.findByProductIdAndIsDeletedOrderBySortOrderAsc(id, 0).stream()
@@ -67,11 +77,11 @@ public class PublicCardKeyService {
 
     @Transactional
     public List<CardLicenseGenerator.Generated> generate(UUID id, UUID specId, CardLicenseType type,
-                                                          Integer trialMinutes, Integer limit, Integer quantity) {
+                                                          Integer trialMinutes, Integer limit, Integer quantity, String assignedUser) {
         stockLock.lock();
         requireProduct(id);
         return generator.generate(new CardLicenseGenerator.Request(id, specId, type, trialMinutes, limit,
-                type != CardLicenseType.CNT, quantity, true));
+                type != CardLicenseType.CNT, quantity, true, assignedUser));
     }
 
     @Transactional

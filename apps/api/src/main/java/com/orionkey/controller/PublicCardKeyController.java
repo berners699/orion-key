@@ -28,7 +28,8 @@ public class PublicCardKeyController {
     public record Configuration(@NotNull CardLicenseType cardLicenseType, @Size(max = 4000) String description,
                                 @Size(max = 255) String title) {}
     public record Generation(UUID specId, @NotNull CardLicenseType cardType, @Positive Integer trialMinutes,
-                             @Positive Integer maxActivations, @Min(1) @Max(500) Integer quantity) {}
+                             @Positive Integer maxActivations, @Min(1) @Max(500) Integer quantity,
+                             @Size(max = 255) String assignedUser) {}
 
     @PostMapping
     public ApiResponse<Void> create(@Valid @RequestBody Configuration request) {
@@ -39,6 +40,12 @@ public class PublicCardKeyController {
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable UUID id, @Valid @RequestBody Configuration request) {
         cards.update(id, request.cardLicenseType(), request.description(), request.title());
+        return ApiResponse.success();
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteConfiguration(@PathVariable UUID id) {
+        cards.deleteConfiguration(id);
         return ApiResponse.success();
     }
 
@@ -59,7 +66,7 @@ public class PublicCardKeyController {
     public ResponseEntity<ApiResponse<List<CardLicenseGenerator.Generated>>> generate(
             @PathVariable UUID id, @Valid @RequestBody Generation request) {
         return uncached(cards.generate(id, request.specId(), request.cardType(), request.trialMinutes(),
-                request.maxActivations(), request.quantity()));
+                request.maxActivations(), request.quantity(), request.assignedUser()));
     }
 
     @PostMapping("/{id}/keys/{cardId}/invalidate")

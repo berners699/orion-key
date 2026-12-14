@@ -27,9 +27,11 @@ API 的外部前缀是 `/api`，由 Spring Servlet context path 提供，Control
 | 已发布版本历史 | `GET /api/client-packages/releases?page=1&page_size=50` | 保留给已有客户端，只返回已发布版本。 |
 | 下载页 | `GET /api/client-packages/latest` | 访客可访问。固定返回四个平台，每项含 `available`、`version_name`、`file_size`、`changelog`、`download_path`。没有已发布版本时 `available` 为 `false`。 |
 
+脚本管理的「复制链接」分享 `/download/{id}`。页面使用 `GET /api/client-packages/{id}` 读取已发布版本的公开信息，用户点击「下载文件」后才访问文件下载接口。未发布、已下线或不存在的版本会显示不可下载提示。
+
 已发布安装包的文件下载地址是 `GET /api/client-packages/{id}/download`。测试中和已下线返回 404。匿名用户只能通过业务接口下载已发布文件。后台上传允许单文件最大 200 MiB。 上传新版本和替换安装包的 POST 由 Next.js 路由逐块转发 multipart 请求给 API。文件大小限制由 Spring 校验，保存接口继续校验管理员身份。
 
-脚本管理的文件选择框可直接选择四个平台的安装包：Windows `.exe` / `.zip`、Android `.apk`、macOS `.dmg` / `.zip`、iOS `.ipa`。能唯一识别平台的后缀会自动切换平台；`.zip` 需确认是 Windows 还是 macOS。服务端仍按提交的平台校验文件后缀，不区分大小写。
+脚本管理的文件选择框可直接选择四个平台的安装包：Windows `.exe` / `.zip`、Android `.apk`、macOS `.dmg` / `.zip`、iOS `.ipa` / `.mobileconfig`。描述文件使用 `application/x-apple-aspen-config` 下载。能唯一识别平台的后缀会自动切换平台；`.zip` 需确认是 Windows 还是 macOS。服务端仍按提交的平台校验文件后缀，不区分大小写。
 
 `client_packages` 使用自增 `bigint` 主键。脚本信息保存在 `name`、`platform`、`version_name`、`version_code`、`changelog` 和 `status`，文件信息保存在 `original_filename`、`stored_filename` 和 `file_size`（字节）。高级设置为 `force_update`、`min_os`、`internal_note`，创建和更新时间为 `created_at`、`updated_at`。最新版按平台筛选已发布记录，再按版本 Code 降序选取。
 

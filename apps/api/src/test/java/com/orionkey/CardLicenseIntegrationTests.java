@@ -215,6 +215,29 @@ class CardLicenseIntegrationTests {
         assertThat(cards.findById(UUID.fromString(cardId))).isEmpty();
     }
 
+    @Test
+    void guestCanDeleteOnlyEmptyConfigurationsAndReadOptionalAssignedUser() throws Exception {
+        var empty = createProduct("D01");
+        var product = createProduct("D01");
+        String base = "/api/card-key-configurations/";
+        mvc.perform(delete(base + empty.getId()).contextPath("/api")).andExpect(status().isOk());
+        assertThat(products.findById(empty.getId()).orElseThrow().getIsDeleted()).isEqualTo(1);
+        String path = base + product.getId();
+        for (String name : List.of("  测试使用人  ", "  ")) {
+            mvc.perform(post(path + "/keys").contextPath("/api").contentType("application/json")
+                            .content(json.writeValueAsBytes(Map.of("card_type", "D01", "assigned_user", name))))
+                    .andExpect(status().isOk());
+        }
+        var response = mvc.perform(get(path + "/keys").contextPath("/api"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var rows = json.readTree(response.getContentAsByteArray()).at("/data/list");
+        assertThat(rows).hasSize(2);
+        assertThat(rows.findValuesAsText("assigned_user")).contains("测试使用人");
+        assertThat(rows.get(0).path("assigned_user").isMissingNode() || rows.get(0).path("assigned_user").isNull()).isTrue();
+        mvc.perform(delete(path).contextPath("/api")).andExpect(status().isConflict());
+        assertThat(products.findById(product.getId()).orElseThrow().getIsDeleted()).isZero();
+    }
+
     private Product configuration(String title, UUID category, int sortOrder, int deleted) {
         var product = new Product();
         product.setTitle(title);

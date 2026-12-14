@@ -27,6 +27,11 @@ public class ClientPackageController {
         return ApiResponse.success(packages.releases(page, pageSize));
     }
 
+    @GetMapping("/{id}")
+    public ApiResponse<ClientPackageViews.PublicItem> detail(@PathVariable Long id) {
+        return ApiResponse.success(packages.publishedDetail(id));
+    }
+
     @GetMapping("/{id}/download")
     public ResponseEntity<InputStreamResource> download(@PathVariable Long id) {
         return AdminClientPackageController.download(packages.openPublicDownload(id));

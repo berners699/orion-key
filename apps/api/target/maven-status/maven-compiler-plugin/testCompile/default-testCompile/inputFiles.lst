@@ -1,5 +1,6 @@
-/app/src/test/java/com/orionkey/AdminPaymentChannelConfigurationTests.java
-/app/src/test/java/com/orionkey/CardLicenseIntegrationTests.java
-/app/src/test/java/com/orionkey/ClientPackageTests.java
-/app/src/test/java/com/orionkey/LocalTestDeliveryTests.java
-/app/src/test/java/com/orionkey/OrionKeyApplicationTests.java
+/Users/roysonbilliot/project/orion-key/apps/api/src/test/java/com/orionkey/AdminPaymentChannelConfigurationTests.java
+/Users/roysonbilliot/project/orion-key/apps/api/src/test/java/com/orionkey/CardLicenseIntegrationTests.java
+/Users/roysonbilliot/project/orion-key/apps/api/src/test/java/com/orionkey/CardLicenseStatusUnitTest.java
+/Users/roysonbilliot/project/orion-key/apps/api/src/test/java/com/orionkey/ClientPackageTests.java
+/Users/roysonbilliot/project/orion-key/apps/api/src/test/java/com/orionkey/LocalTestDeliveryTests.java
+/Users/roysonbilliot/project/orion-key/apps/api/src/test/java/com/orionkey/OrionKeyApplicationTests.java

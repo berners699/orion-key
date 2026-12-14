@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.orionkey.CardLicenseIntegrationTests" time="0.003" tests="15" errors="0" skipped="15" failures="0">
+  <properties/>
+  <testcase name="directlyIssuedCardActivatesWithoutAnOrder" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="initializationCreatesOneCategoryAndKeepsItsIdOnRerun" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="activationAndValidationRequireIntegrationCredentials" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="firstActivationSetsExpiryAndRetriesDoNotSpendOrExtend" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="existingOrderDeliveryAndExportRevealTheOriginalGeneratedCard" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="legacyDayCardGeneratesDirectlyWithDefaults" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="guestCannotCreateEditOrGenerateCardKeys" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="guestCanSearchCardConfigurationsWithoutSeeingPrivateProductData" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="concurrentRequestsConsumeOnlyOneActivationAndRetryRemainsValid" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="permanentAndCountCardsHaveNoExpiryAndEnforceTheirOwnLimits" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="retriesCollisionWithLegacyStockAndDatabaseEnforcesGeneratedUniqueness" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="batchGeneratesUniqueEncryptedStock" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="expiredCardsCannotAuthorizeOrConsumeAnotherActivation" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="cardProductTitleUsesTypeOnCreateAndUpdate" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+  <testcase name="shortageLeavesAllCardsInStockAndDoesNotAuthorizeThem" classname="com.orionkey.CardLicenseIntegrationTests" time="0.0">
+    <skipped message="Environment variable [ORION_LICENSE_PG_TEST] does not exist"/>
+  </testcase>
+</testsuite>

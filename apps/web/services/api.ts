@@ -342,12 +342,14 @@ export const cardKeyConfigurationApi = {
     request<null>("/card-key-configurations", { method: "POST", body: JSON.stringify(data) }),
   update: (id: string, data: { title: string; description: string; card_license_type: CardLicenseType }) =>
     request<null>(`/card-key-configurations/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteConfiguration: (id: string) =>
+    request<null>(`/card-key-configurations/${id}`, { method: "DELETE" }),
   specs: (id: string) =>
     request<Pick<ProductSpec, "id" | "name">[]>(`/card-key-configurations/${id}/specs`),
   getKeys: (id: string, params: { spec_id: string | null; page: number; page_size: number }) =>
     request<PaginatedData<CardKeyListItem>>(`/card-key-configurations/${id}/keys?${buildQuery(params)}`),
   generate: (id: string, data: {
-    spec_id: string | null; card_type: CardLicenseType; trial_minutes?: number; max_activations?: number; quantity: number
+    spec_id: string | null; card_type: CardLicenseType; trial_minutes?: number; max_activations?: number; quantity: number; assigned_user?: string
   }) =>
     request<GeneratedCardLicense[]>(`/card-key-configurations/${id}/keys`, { method: "POST", body: JSON.stringify(data) }),
   invalidate: (id: string, cardId: string) =>

@@ -79,3 +79,5 @@
 - 后端入口为 `AdminCardKeyController`、`CardLicenseController` 和 `SecurityConfig`。授权相关实现位于 `apps/api/src/main/java/com/orionkey/license/`，包含 `CardLicenseType`、`CardLicenseSecret`、`CardLicenseStockLock`、`CardLicenseGenerator`、`CardLicenseAuthorization`、`CardLicenseActivation` 和 `CardLicenseActivationRepository`。
 - 既有后端改动涉及 `Product`、`CardKey`、`CardKeyRepository`、`ProductServiceImpl`、`AdminCardKeyServiceImpl`、`DeliverServiceImpl` 和 `EmailServiceImpl`。集成测试为 `apps/api/src/test/java/com/orionkey/CardLicenseIntegrationTests.java`。
 - 环境配置涉及 `apps/api/src/main/resources/application.yml`、`.env.example`、`deploy/cloud.env.example`、`deploy/compose.yaml`。部署相关文档和工具为 `deploy/migrations/20261205_card_licenses.sql`、`deploy/package-upload.sh`、`deploy/UPLOAD-GUIDE.md`。架构索引更新于 `docs/architecture/api-conventions.md` 和 `docs/architecture/database.md`。
+
+公开卡密配置仅在没有任何卡密记录时允许删除。生成时可提供最多 255 个字符的公开使用人标签，留空则不保存。部署前执行 [新增字段迁移](../../deploy/migrations/20261214_card_assigned_user.sql)。字段可空，回滚时切回旧应用镜像并保留该列，避免丢失已录入的标签。

@@ -9,6 +9,7 @@
 
 import type {
   ApiResponse,
+  ClientPackagePublic,
   PaginatedData,
   ProductCard,
   ProductDetail,
@@ -25,11 +26,15 @@ const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8083"
 // Core request
 // ============================================================
 
-async function serverRequest<T>(path: string): Promise<T> {
+async function serverRequest<T>(path: string): Promise<T>
+async function serverRequest<T>(path: string, allowMissing: true): Promise<T | null>
+async function serverRequest<T>(path: string, allowMissing = false): Promise<T | null> {
   const res = await fetch(`${BACKEND_URL}/api${path}`, {
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
   })
+
+  if (allowMissing && res.status === 404) return null
 
   if (!res.ok) {
     throw new Error(`Server API error: ${res.status} ${res.statusText} [${path}]`)
@@ -99,4 +104,8 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 
 export async function getCurrencies(): Promise<CurrencyItem[]> {
   return serverRequest<CurrencyItem[]>("/currencies")
+}
+
+export function getPublishedClientPackage(id: string) {
+  return serverRequest<ClientPackagePublic>(`/client-packages/${id}`, true)
 }

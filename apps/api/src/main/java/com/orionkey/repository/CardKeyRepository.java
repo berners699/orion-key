@@ -26,6 +26,8 @@ public interface CardKeyRepository extends JpaRepository<CardKey, UUID> {
                                        @Param("specId") UUID specId,
                                        @Param("count") int count);
 
+    boolean existsByProductId(UUID productId);
+
     long countByProductIdAndStatus(UUID productId, CardKeyStatus status);
 
     long countByProductIdAndSpecIdAndStatus(UUID productId, UUID specId, CardKeyStatus status);

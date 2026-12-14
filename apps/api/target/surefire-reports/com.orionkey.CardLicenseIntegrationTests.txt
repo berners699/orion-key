@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.orionkey.CardLicenseIntegrationTests
+-------------------------------------------------------------------------------
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 15, Time elapsed: 0.003 s -- in com.orionkey.CardLicenseIntegrationTests

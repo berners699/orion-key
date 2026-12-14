@@ -453,6 +453,7 @@ export interface CardKeyStockSummary {
 }
 
 export interface CardKeyListItem {
+  assigned_user?: string | null
   id: string
   content: string
   card_type?: CardLicenseType

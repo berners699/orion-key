@@ -86,6 +86,7 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
         UUID specId = req.get("spec_id") != null ? UUID.fromString((String) req.get("spec_id")) : null;
         String content = (String) req.get("content");
 
+        licenseStockLock.lock();
         productRepository.findById(productId)
                 .filter(p -> p.getIsDeleted() == 0)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "商品不存在"));
@@ -98,9 +99,6 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
         }
 
         String[] lines = content.split("\\r?\\n");
-        if (Arrays.stream(lines).map(String::trim).anyMatch(cardLicenseSecret::hasManagedFormat)) {
-            licenseStockLock.lock();
-        }
         int total = 0, success = 0, fail = 0;
         StringBuilder failDetail = new StringBuilder();
         List<CardKey> importedCardKeys = new ArrayList<>();
@@ -230,6 +228,7 @@ public class AdminCardKeyServiceImpl implements AdminCardKeyService {
             map.put("content", cardLicenseSecret.reveal(k));
             map.put("status", k.getStatus().name());
             map.put("display_status", displayStatus(k, now));
+            map.put("assigned_user", k.getAssignedUser());
             map.put("card_type", k.getLicenseType());
             map.put("duration_minutes", k.getLicenseDurationMinutes());
             map.put("max_activations", k.getLicenseMaxActivations());

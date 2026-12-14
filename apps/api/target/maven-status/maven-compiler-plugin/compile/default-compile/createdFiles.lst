@@ -197,3 +197,4 @@ com/orionkey/service/EpayService$ChannelConfig.class
 com/orionkey/service/DeliverService.class
 com/orionkey/service/CategoryService.class
 com/orionkey/config/DeviceRateLimitFilter.class
+com/orionkey/dto/CardKeyConfiguration.class

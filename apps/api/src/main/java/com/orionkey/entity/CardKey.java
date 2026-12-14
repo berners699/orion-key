@@ -43,6 +43,9 @@ public class CardKey extends BaseEntity {
     @Column(length = 64)
     private String licenseDigest;
 
+    @Column(length = 255)
+    private String assignedUser;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 4)
     private CardLicenseType licenseType;

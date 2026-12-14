@@ -39,7 +39,7 @@ public class CardLicenseGenerator {
     public record Request(@NotNull UUID productId, UUID specId, CardLicenseType cardType,
                           @Positive Integer trialMinutes, @Positive Integer maxActivations,
                           boolean unlimitedActivations, @Min(1) @Max(500) Integer quantity,
-                          boolean issueImmediately) {}
+                          boolean issueImmediately, @jakarta.validation.constraints.Size(max = 255) String assignedUser) {}
 
     public record Generated(UUID id, String cardKey, CardLicenseType cardType, Integer durationMinutes,
                             Integer maxActivations, long activationCount, Instant createdAt,
@@ -109,6 +109,8 @@ public class CardLicenseGenerator {
             card.setProductId(request.productId());
             card.setSpecId(request.specId());
             card.setLicenseDigest(digest);
+            String assignedUser = request.assignedUser();
+            card.setAssignedUser(assignedUser == null || assignedUser.isBlank() ? null : assignedUser.strip());
             card.setContent(secrets.encrypt(code, digest));
             card.setLicenseType(type);
             card.setLicenseDurationMinutes(duration);

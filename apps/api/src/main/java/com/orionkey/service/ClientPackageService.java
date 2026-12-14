@@ -54,7 +54,7 @@ public class ClientPackageService {
             ClientPlatform.WINDOWS, Set.of(".exe", ".zip"),
             ClientPlatform.ANDROID, Set.of(".apk"),
             ClientPlatform.MACOS, Set.of(".dmg", ".zip"),
-            ClientPlatform.IOS, Set.of(".ipa")
+            ClientPlatform.IOS, Set.of(".ipa", ".mobileconfig")
     );
 
     private final ClientPackageRepository packages;
@@ -134,6 +134,14 @@ public class ClientPackageService {
             assertExtension(item.getPlatform(), item.getOriginalFilename());
         }
         return ClientPackageViews.admin(packages.saveAndFlush(item));
+    }
+
+    @Transactional(readOnly = true)
+    public ClientPackageViews.PublicItem publishedDetail(Long id) {
+        return packages.findById(id)
+                .filter(item -> item.getStatus() == ClientPackageStatus.PUBLISHED)
+                .map(ClientPackageViews::published)
+                .orElseThrow(ClientPackageService::missingPackage);
     }
 
     @Transactional(readOnly = true)
@@ -349,6 +357,7 @@ public class ClientPackageService {
     private static String contentType(String filename) {
         return switch (extension(filename)) {
             case ".apk" -> "application/vnd.android.package-archive";
+            case ".mobileconfig" -> "application/x-apple-aspen-config";
             case ".ipa" -> "application/octet-stream";
             case ".dmg" -> "application/x-apple-diskimage";
             case ".exe" -> "application/vnd.microsoft.portable-executable";

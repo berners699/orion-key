@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { KeyRound, Pencil, Plus } from "lucide-react"
+import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
   CARD_LICENSE_GENERATION_FORM, CARD_LICENSE_TYPES,
@@ -30,6 +30,8 @@ export default function CardManagementPage() {
   const [items, setItems] = useState<CardKeyConfiguration[]>([])
   const [keyword, setKeyword] = useState("")
   const [page, setPage] = useState(1)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<CardKeyConfiguration | null>(null)
   const [total, setTotal] = useState(0)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -57,6 +59,8 @@ export default function CardManagementPage() {
           if (!controller.signal.aborted) {
             setItems(result.list)
             setTotal(result.pagination.total)
+            const lastPage = Math.max(1, Math.ceil(result.pagination.total / PAGE_SIZE))
+            if (page > lastPage) setPage(lastPage)
           }
         })
         .catch(err => {
@@ -100,6 +104,21 @@ export default function CardManagementPage() {
       toast.error(err instanceof Error ? err.message : "保存失败。")
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || deleting) return
+    setDeleting(true)
+    try {
+      await cardKeyConfigurationApi.deleteConfiguration(deleteTarget.id)
+      setDeleteTarget(null)
+      setRevision(value => value + 1)
+      toast.success("已删除卡密配置")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "删除失败")
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -165,6 +184,7 @@ export default function CardManagementPage() {
                       <div className="flex gap-2 whitespace-nowrap">
                         <button type="button" className={rowAction} disabled={actionsDisabled} onClick={() => void runAction({ kind: "form", product })}><Pencil className="size-3.5" />编辑</button>
                         <button type="button" className={rowAction} disabled={actionsDisabled} onClick={() => void runAction({ kind: "generate", product })}><KeyRound className="size-3.5" />生成卡密</button>
+                        <button type="button" className={rowAction + " text-destructive"} onClick={() => setDeleteTarget(product)}><Trash2 className="size-3.5" />删除</button>
                       </div>
                     </td>
                   </tr>
@@ -182,6 +202,17 @@ export default function CardManagementPage() {
           </div>
         </div>
       </div>
+
+      <Modal open={!!deleteTarget} onClose={() => { if (!deleting) setDeleteTarget(null) }} className="max-w-md">
+        <div className="space-y-4 p-6">
+          <h2 className="text-lg font-semibold">删除卡密配置</h2>
+          <p className="break-words text-sm text-muted-foreground">确认删除「{deleteTarget?.title}」？仅没有卡密记录的配置可以删除。</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={secondary} disabled={deleting} onClick={() => setDeleteTarget(null)}>取消</button>
+            <button type="button" className={secondary + " text-destructive"} disabled={deleting} onClick={() => void confirmDelete()}>确认删除</button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={formOpen} onClose={() => { if (!saving) setFormOpen(false) }} className="max-w-lg">
         <form onSubmit={save} className="space-y-4 p-6">

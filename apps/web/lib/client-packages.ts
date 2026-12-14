@@ -12,7 +12,7 @@ export const PLATFORM_META: Record<ClientPlatformName, {
   WINDOWS: { label: "Windows 版", short: "Windows", system: "适用于 Windows 7/10/11", action: "下载 EXE", extensions: [".exe", ".zip"] },
   ANDROID: { label: "Android 版", short: "Android", system: "适用于 Android 8.0 及以上", action: "下载 APK", extensions: [".apk"] },
   MACOS: { label: "macOS 版", short: "macOS", system: "适用于 macOS 12 及以上", action: "下载 DMG", extensions: [".dmg", ".zip"] },
-  IOS: { label: "iOS 版", short: "iOS", system: "适用于 iOS 14 及以上", action: "下载 IPA", extensions: [".ipa"] },
+  IOS: { label: "iOS 版", short: "iOS", system: "适用于 iOS 14 及以上", action: "下载 IPA", extensions: [".ipa", ".mobileconfig"] },
 }
 
 export const PACKAGE_FILE_ACCEPT = [...new Set(CLIENT_PLATFORMS.flatMap(platform => PLATFORM_META[platform].extensions))].join(",")

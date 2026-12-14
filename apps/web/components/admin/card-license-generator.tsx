@@ -66,6 +66,7 @@ export function CardLicenseGenerator({ productId, specId, cardType, onGenerated,
   const settings = useRef<HTMLDetailsElement>(null)
   const [trialMinutes, setTrialMinutes] = useState("60")
   const [limit, setLimit] = useState("")
+  const [assignedUser, setAssignedUser] = useState("")
   const [quantity, setQuantity] = useState("1")
   const [busy, setBusy] = useState(false)
   const [managingId, setManagingId] = useState<string | null>(null)
@@ -124,6 +125,7 @@ export function CardLicenseGenerator({ productId, specId, cardType, onGenerated,
         trial_minutes: cardType === "T01" ? Number(trialMinutes) : undefined,
         max_activations: cardType === "CNT" ? Number(limit) : undefined,
         quantity: Number(quantity),
+        assigned_user: assignedUser.trim() || undefined,
       })
       setPage(1)
       setRevision(value => value + 1)
@@ -198,6 +200,10 @@ export function CardLicenseGenerator({ productId, specId, cardType, onGenerated,
                 <input className={input} type="number" min={1} max={2147483647} step={1} required value={limit} onChange={event => setLimit(event.target.value)} />
               </label>
             )}
+            <label className="min-w-0 space-y-1.5 text-xs font-medium">
+              <span>使用人（选填）</span>
+              <input className={input} maxLength={255} value={assignedUser} onChange={event => setAssignedUser(event.target.value)} />
+            </label>
           </fieldset>
         </details>
       </form>
@@ -219,7 +225,7 @@ export function CardLicenseGenerator({ productId, specId, cardType, onGenerated,
             <table className="w-full text-left text-xs max-md:block md:table-fixed">
               <thead className="bg-muted text-muted-foreground max-md:sr-only md:sticky md:top-0">
                 <tr>
-                  {["卡密", "类型", "有效期", "最大激活次数", "已激活次数", "生成时间", "首次激活时间", "到期时间", "状态", "操作"].map(heading => (
+                  {["卡密", "使用人", "类型", "有效期", "最大激活次数", "已激活次数", "生成时间", "首次激活时间", "到期时间", "状态", "操作"].map(heading => (
                     <th key={heading} scope="col" className="px-2 py-1.5 font-medium first:w-[24%] last:w-[13%]">{heading}</th>
                   ))}
                 </tr>
@@ -234,6 +240,7 @@ export function CardLicenseGenerator({ productId, specId, cardType, onGenerated,
                       </div>
                     </td>
                     {[
+                      ["使用人", card.assigned_user || "—"],
                       ["类型", card.card_type ? CARD_LICENSE_TYPES[card.card_type].label : "—"],
                       ["有效期", displayValidity(card)],
                       ["最大激活次数", card.card_type ? card.max_activations ?? "不限" : "—"],

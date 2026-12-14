@@ -139,7 +139,7 @@ export default function ManagePackagesPage() {
   const selectPackageFile = (selected: File) => {
     const supportedPlatforms = getPackageFilePlatforms(selected.name)
     if (supportedPlatforms.length === 0) {
-      toast.error("不支持此文件格式，请选择 .exe、.apk、.dmg、.ipa 或 .zip")
+      toast.error("不支持此文件格式，请选择 .exe、.apk、.dmg、.ipa、.mobileconfig 或 .zip")
       return
     }
     if (supportedPlatforms.length === 1) {
@@ -196,7 +196,7 @@ export default function ManagePackagesPage() {
 
   const copyLink = async (item: ClientPackageAdmin) => {
     try {
-      await copyText(new URL(item.download_path, window.location.origin).href)
+      await copyText(new URL(`/download/${item.id}`, window.location.origin).href)
       toast.success("已复制下载链接")
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限")
